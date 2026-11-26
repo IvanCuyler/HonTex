@@ -204,24 +204,24 @@ def make_handler(app):
             if path == "/favicon.ico":
                 ico = ASSETS_DIR / "hontex.ico"
                 if ico.is_file():
-                    return self._send_bytes(ico.read_bytes(), "image/x-icon", cache="public, max-age=86400")
+                    return self._send_bytes(ico.read_bytes(), "image/x-icon", cache="no-cache")
             if path in ("/logo.png", "/logo-256.png", "/logo-192.png", "/logo-64.png", "/logo-48.png", "/logo-32.png"):
                 fname = "hontex-256.png" if path == "/logo.png" else path.lstrip("/").replace("logo-", "hontex-")
                 png = ASSETS_DIR / fname
                 if not png.is_file():
                     png = ASSETS_DIR / "hontex-256.png"
                 if png.is_file():
-                    return self._send_bytes(png.read_bytes(), "image/png", cache="public, max-age=86400")
+                    return self._send_bytes(png.read_bytes(), "image/png", cache="no-cache")
             if path == "/manifest.json":
                 return self._send_json({
                     "name": "HonTex — Local LaTeX Studio", "short_name": "HonTex",
                     "start_url": "/", "display": "standalone",
                     "background_color": "#17202d", "theme_color": "#17202d",
                     "icons": [
-                        {"src": "/logo-32.png", "sizes": "32x32", "type": "image/png"},
-                        {"src": "/logo-48.png", "sizes": "48x48", "type": "image/png"},
-                        {"src": "/logo-192.png", "sizes": "192x192", "type": "image/png"},
-                        {"src": "/logo-256.png", "sizes": "256x256", "type": "image/png"},
+                        {"src": "/logo-32.png?v=9", "sizes": "32x32", "type": "image/png"},
+                        {"src": "/logo-48.png?v=9", "sizes": "48x48", "type": "image/png"},
+                        {"src": "/logo-192.png?v=9", "sizes": "192x192", "type": "image/png"},
+                        {"src": "/logo-256.png?v=9", "sizes": "256x256", "type": "image/png"},
                     ],
                 })
 
