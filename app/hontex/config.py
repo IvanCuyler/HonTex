@@ -21,7 +21,7 @@ try:
         VERSION,
     )
 except Exception:
-    VERSION = "1.0.0"
+    VERSION = "1.0.1"
     APP_NAME = "HonTex"
     GITHUB_REPO = "IvanCuyler/HonTex"
     RELEASES_API_URL = "https://api.github.com/repos/IvanCuyler/HonTex/releases/latest"
@@ -141,6 +141,77 @@ STY_PACKAGE_MAP = {
 }
 
 TEMPLATES = {
+    "starter": {
+        "label": "Starter Document",
+        "description": "Clean starter document with sections, bullet list, table, and equation.",
+        "mainFile": "main.tex",
+        "files": {
+            "main.tex": r"""\documentclass[a4paper,11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[a4paper, margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=blue!65!black, urlcolor=blue!65!black}
+
+\title{\textbf{Welcome to HonTex}}
+\author{Your Name}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\section{Overview}
+This is a basic \LaTeX{} starter document. Edit the source on the left and press \textbf{Ctrl+S} (or click \textbf{Compile}) to update the live PDF preview on the right.
+
+\section{Lists \& Formatting}
+You can format text as \textbf{bold}, \textit{italic}, or \texttt{monospace}, and organize ideas with bullet lists:
+\begin{itemize}
+  \item \textbf{Local Compilation:} Zero compile timeouts and full offline privacy.
+  \item \textbf{SyncTeX Navigation:} Double-click the PDF preview to jump to the matching source line.
+  \item \textbf{Snapshots \& AI:} Track revisions automatically and review AI-suggested diffs before applying.
+\end{itemize}
+
+Numbered steps work just as cleanly:
+\begin{enumerate}
+  \item Replace this sample content with your own sections.
+  \item Add extra \texttt{.tex}, \texttt{.bib}, or image files from the sidebar.
+  \item Export a publication-ready PDF anytime from the top toolbar.
+\end{enumerate}
+
+\section{Sample Table}
+Table~\ref{tab:shortcuts} summarizes a few handy keyboard shortcuts.
+
+\begin{table}[htbp]
+  \centering
+  \begin{tabular}{@{}lll@{}}
+    \toprule
+    \textbf{Action} & \textbf{Shortcut} & \textbf{Notes} \\
+    \midrule
+    Save \& Compile & \texttt{Ctrl+S} & Rebuilds PDF and refreshes preview \\
+    Find \& Replace & \texttt{Ctrl+F} & Search within the active file \\
+    Toggle Sidebar  & \texttt{Ctrl+\textbackslash} & Expand workspace focus \\
+    Toggle AI Chat  & \texttt{Ctrl+Shift+A} & Open or hide the AI assistant \\
+    \bottomrule
+  \end{tabular}
+  \caption{Quick reference of HonTex keyboard shortcuts.}
+  \label{tab:shortcuts}
+\end{table}
+
+\section{Equations}
+Inline math such as $E = mc^2$ and numbered display equations like Equation~\eqref{eq:gaussian} render crisply:
+\begin{equation}
+  \int_{-\infty}^{\infty} e^{-x^2}\,dx = \sqrt{\pi}
+  \label{eq:gaussian}
+\end{equation}
+
+\end{document}
+""",
+        },
+    },
     "cv": {
         "label": "One-Page Resume / CV",
         "description": "Clean ATS-friendly engineering & academic resume in Latin Modern.",
@@ -233,6 +304,7 @@ TEMPLATES = {
 \usepackage[a4paper, margin=1in]{geometry}
 \usepackage{amsmath, amssymb}
 \usepackage{booktabs}
+\usepackage{xcolor}
 \usepackage{hyperref}
 \hypersetup{colorlinks=true, linkcolor=blue!65!black, citecolor=blue!65!black, urlcolor=blue!65!black}
 
@@ -290,6 +362,7 @@ Summarize your main conclusions and outline directions for future work.
 \usepackage{lmodern}
 \usepackage[a4paper, margin=1in]{geometry}
 \usepackage{amsmath, amssymb}
+\usepackage{xcolor}
 \usepackage{hyperref}
 \hypersetup{colorlinks=true, linkcolor=blue!65!black, urlcolor=blue!65!black}
 

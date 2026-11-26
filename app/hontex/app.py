@@ -94,7 +94,7 @@ class HonTexApp:
             except Exception:
                 pass
         if not self.projects:
-            self.create_project_from_template("Welcome CV", "cv")
+            self.create_project_from_template("Starter Document", "starter")
         if self.active_project_id not in self.projects and self.projects:
             self.active_project_id = next(iter(self.projects))
             self._save_config()

@@ -614,6 +614,17 @@ class TestHonTexAppLifecycle(unittest.TestCase):
             app = HonTexApp(data_dir=Path(td), start_watcher=False)
             try:
                 self.assertEqual(len(app.projects), 1)
+                default_proj = next(iter(app.projects.values()))
+                self.assertEqual(default_proj["name"], "Starter Document")
+                starter_src = app.read_project_file(default_proj["id"], "main.tex")["content"]
+                self.assertIn("\\begin{itemize}", starter_src)
+                self.assertIn("\\begin{tabular}", starter_src)
+                self.assertIn("\\begin{equation}", starter_src)
+                if app.tools.get("pdflatex"):
+                    starter_build = app.compile_project(default_proj["id"], clean=True)
+                    self.assertTrue(starter_build["success"], f"Starter compile failed: {starter_build.get('log', '')[:400]}")
+                    self.assertEqual(starter_build["errors"], [])
+
                 proj = app.create_project_from_template("Regression Paper", "article")
                 pid = proj["id"]
 

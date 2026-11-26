@@ -11,7 +11,8 @@ trap 'rm -rf "$TMP_DIR"' EXIT
 echo "Installing HonTex from github.com/$REPO..."
 
 API_JSON="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")"
-TAG="$(printf '%s' "$API_JSON" | python3 -c 'import sys,json; print(json.load(sys.stdin).get("tag_name","v1.0.0"))')"
+TAG="$(printf '%s' "$API_JSON" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
+TAG="${TAG:-v1.0.1}"
 VER="${TAG#v}"
 
 if [ "$OS" = "Darwin" ]; then
@@ -20,6 +21,8 @@ if [ "$OS" = "Darwin" ]; then
   mkdir -p "$HOME/Applications"
   rm -rf "$HOME/Applications/HonTex.app"
   unzip -q "$TMP_DIR/hontex.zip" -d "$HOME/Applications"
+  chmod +x "$HOME/Applications/HonTex.app/Contents/MacOS/HonTex"
+  xattr -dr com.apple.quarantine "$HOME/Applications/HonTex.app" 2>/dev/null || true
   echo "Installed HonTex.app to $HOME/Applications/HonTex.app"
   open "$HOME/Applications/HonTex.app" || true
 else

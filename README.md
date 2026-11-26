@@ -3,7 +3,7 @@
 An Apple-inspired, cross-platform local Overleaf alternative with **unlimited local compilation**, **selectable Crisp PDF preview + `Ctrl + Scroll` zoom + `Ctrl + Drag` hand pan**, **SyncTeX**, **customizable themes (Vice City, Emerald, Violet, Ocean, Warm Copper)**, **Google Drive sync**, **fast streaming native AI co-editing**, and **1-click in-app updates**.
 
 ## 1-Click Install (Windows, macOS & Linux)
-- **Windows:** Download and run **`HonTex-Setup-v1.0.0-Windows.exe`** from [GitHub Releases](https://github.com/IvanCuyler/HonTex/releases/latest) — zero Python, zero Git, zero admin rights required. Creates the **`HonTex`** shortcut and launches automatically.
+- **Windows:** Download and run **`HonTex-Setup-v1.0.1-Windows.exe`** from [GitHub Releases](https://github.com/IvanCuyler/HonTex/releases/latest) — zero Python, zero Git, zero admin rights required. Creates the **`HonTex`** shortcut and launches automatically.
 - **macOS & Linux:**
   ```bash
   curl -fsSL https://raw.githubusercontent.com/IvanCuyler/HonTex/main/install.sh | bash

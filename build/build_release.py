@@ -70,6 +70,7 @@ def build_macos_bundle():
 """.format(ver=VERSION)
     launcher = """#!/usr/bin/env bash
 set -euo pipefail
+export PATH="/opt/homebrew/bin:/usr/local/bin:/Library/Frameworks/Python.framework/Versions/Current/bin:$PATH"
 RES_DIR="$(cd "$(dirname "$0")/../Resources" && pwd)"
 PY="$(command -v python3 || true)"
 if [ -z "$PY" ]; then
@@ -77,12 +78,14 @@ if [ -z "$PY" ]; then
   exit 1
 fi
 exec "$PY" "$RES_DIR/app/server.py" --app-window
-"""
+""".replace("\r\n", "\n")
     with zipfile.ZipFile(str(out), "w", zipfile.ZIP_DEFLATED) as zf:
-        zf.writestr("HonTex.app/Contents/Info.plist", plist)
+        zf.writestr("HonTex.app/Contents/Info.plist", plist.replace("\r\n", "\n"))
         zi = zipfile.ZipInfo("HonTex.app/Contents/MacOS/HonTex")
-        zi.external_attr = (stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH) << 16
-        zf.writestr(zi, launcher)
+        zi.create_system = 3  # Unix permissions preserved when built on Windows CI
+        zi.compress_type = zipfile.ZIP_DEFLATED
+        zi.external_attr = (stat.S_IFREG | stat.S_IRWXU | stat.S_IRGRP | stat.S_IXGRP | stat.S_IROTH | stat.S_IXOTH) << 16
+        zf.writestr(zi, launcher.encode("utf-8"))
         zf.writestr("HonTex.app/Contents/Resources/.installed", "1\n")
         for fp, rel in iter_app_files():
             zf.write(str(fp), arcname="HonTex.app/Contents/Resources/" + rel)

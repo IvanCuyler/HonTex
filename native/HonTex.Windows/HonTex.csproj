@@ -10,7 +10,7 @@
     <Product>HonTex</Product>
     <Company>Ivan Cuyler</Company>
     <FileDescription>HonTex — Zero-Limit Local LaTeX Studio</FileDescription>
-    <Version>1.0.0</Version>
+    <Version>1.0.1</Version>
     <ApplicationIcon>..\..\app\assets\hontex.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>

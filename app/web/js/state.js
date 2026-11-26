@@ -183,7 +183,7 @@ export const state = {
   acIdx: 0,
   acStartPos: 0,
   autoCompileTimer: null,
-  selectedTemplate: "cv",
+  selectedTemplate: "starter",
   projectModalMode: "template",
   sse: null,
   updateInfo: null,
