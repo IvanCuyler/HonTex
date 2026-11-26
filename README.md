@@ -3,10 +3,10 @@
 An Apple-inspired, cross-platform local Overleaf alternative with **unlimited local compilation**, **selectable Crisp PDF preview + `Ctrl + Scroll` zoom + `Ctrl + Drag` hand pan**, **SyncTeX**, **customizable themes (Vice City, Emerald, Violet, Ocean, Warm Copper)**, **Google Drive sync**, **fast streaming native AI co-editing**, and **1-click in-app updates**.
 
 ## 1-Click Install (Windows, macOS & Linux)
-- **Windows:** Download and run **`HonTex-Setup-v1.0.0-Windows.exe`** from [GitHub Releases](https://github.com/IvanGlenn/HonTex/releases/latest) — zero Python, zero Git, zero admin rights required. Creates the **`HonTex`** shortcut and launches automatically.
+- **Windows:** Download and run **`HonTex-Setup-v1.0.0-Windows.exe`** from [GitHub Releases](https://github.com/IvanCuyler/HonTex/releases/latest) — zero Python, zero Git, zero admin rights required. Creates the **`HonTex`** shortcut and launches automatically.
 - **macOS & Linux:**
   ```bash
-  curl -fsSL https://raw.githubusercontent.com/IvanGlenn/HonTex/main/install.sh | bash
+  curl -fsSL https://raw.githubusercontent.com/IvanCuyler/HonTex/main/install.sh | bash
   ```
 - **First-Run LaTeX Setup:** If TeX isn't already installed on your machine, HonTex prompts you **in-app** to install portable **TinyTeX** in one click with a live progress bar — no scripts or terminal needed.
 
@@ -26,7 +26,7 @@ HonTex checks GitHub Releases automatically and shows a subtle **`Update vX.Y.Z`
 
 ## Running From Source (Developers)
 ```bash
-git clone https://github.com/IvanGlenn/HonTex.git
+git clone https://github.com/IvanCuyler/HonTex.git
 cd HonTex
 python3 app/server.py --app-window
 ```

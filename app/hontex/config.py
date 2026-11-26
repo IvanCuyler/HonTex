@@ -23,9 +23,9 @@ try:
 except Exception:
     VERSION = "1.0.0"
     APP_NAME = "HonTex"
-    GITHUB_REPO = "IvanGlenn/HonTex"
-    RELEASES_API_URL = "https://api.github.com/repos/IvanGlenn/HonTex/releases/latest"
-    ISSUES_NEW_URL = "https://github.com/IvanGlenn/HonTex/issues/new"
+    GITHUB_REPO = "IvanCuyler/HonTex"
+    RELEASES_API_URL = "https://api.github.com/repos/IvanCuyler/HonTex/releases/latest"
+    ISSUES_NEW_URL = "https://github.com/IvanCuyler/HonTex/issues/new"
     DEFAULT_GOOGLE_CLIENT_ID = ""
 
 

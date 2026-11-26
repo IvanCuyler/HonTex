@@ -12,7 +12,7 @@ namespace HonTex;
 
 internal static class Program
 {
-    private const string AppUserModelId = "IvanGlenn.HonTex.Studio";
+    private const string AppUserModelId = "IvanCuyler.HonTex.Studio";
     private const string BaseUrl = "http://127.0.0.1:8787";
 
     [DllImport("shell32.dll", SetLastError = true)]

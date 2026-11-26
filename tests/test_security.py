@@ -130,13 +130,13 @@ class TestUrlModelAndTexSecurity(unittest.TestCase):
 
 class TestUpdaterAndZipSecurity(unittest.TestCase):
     def test_validate_update_download_url(self):
-        ok = "https://github.com/IvanGlenn/HonTex/releases/download/v1.0.1/hontex-app-v1.0.1.zip"
+        ok = "https://github.com/IvanCuyler/HonTex/releases/download/v1.0.1/hontex-app-v1.0.1.zip"
         self.assertEqual(validate_update_download_url(ok), ok)
         for bad in (
-            "http://github.com/IvanGlenn/HonTex/releases/download/v1.0.1/app.zip",
+            "http://github.com/IvanCuyler/HonTex/releases/download/v1.0.1/app.zip",
             "https://evil.example/hontex-app.zip",
             "https://github.com/OtherUser/HonTex/releases/download/v1.0.1/app.zip",
-            "https://github.com/IvanGlenn/HonTex/releases/download/v1/../../../evil.zip",
+            "https://github.com/IvanCuyler/HonTex/releases/download/v1/../../../evil.zip",
         ):
             with self.subTest(url=bad):
                 with self.assertRaises(ValueError):
@@ -191,7 +191,7 @@ class TestUpdaterAndZipSecurity(unittest.TestCase):
                 get_server_fn=lambda: None,
             )
             fake_manifest = {
-                "downloadUrl": "https://github.com/IvanGlenn/HonTex/releases/download/v1.0.1/hontex-app-v1.0.1.zip",
+                "downloadUrl": "https://github.com/IvanCuyler/HonTex/releases/download/v1.0.1/hontex-app-v1.0.1.zip",
                 "sha256": "abc123",
             }
             with mock.patch.object(svc, "check_for_updates", return_value=fake_manifest):

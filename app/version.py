@@ -4,7 +4,7 @@ import os
 
 VERSION = "1.0.0"
 APP_NAME = "HonTex"
-GITHUB_REPO = os.environ.get("HONTEX_GITHUB_REPO", "IvanGlenn/HonTex")
+GITHUB_REPO = os.environ.get("HONTEX_GITHUB_REPO", "IvanCuyler/HonTex")
 RELEASES_API_URL = "https://api.github.com/repos/{}/releases/latest".format(GITHUB_REPO)
 ISSUES_NEW_URL = "https://github.com/{}/issues/new".format(GITHUB_REPO)
 

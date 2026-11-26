@@ -60,7 +60,7 @@ def build_macos_bundle():
 <dict>
   <key>CFBundleName</key><string>HonTex</string>
   <key>CFBundleDisplayName</key><string>HonTex</string>
-  <key>CFBundleIdentifier</key><string>com.ivanglenn.hontex</string>
+  <key>CFBundleIdentifier</key><string>com.ivancuyler.hontex</string>
   <key>CFBundleVersion</key><string>{ver}</string>
   <key>CFBundleShortVersionString</key><string>{ver}</string>
   <key>CFBundleExecutable</key><string>HonTex</string>

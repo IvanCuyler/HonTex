@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # HonTex 1-Command Installer for macOS & Linux
-# Usage: curl -fsSL https://raw.githubusercontent.com/IvanGlenn/HonTex/main/install.sh | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/IvanCuyler/HonTex/main/install.sh | bash
 set -euo pipefail
 
-REPO="${HONTEX_GITHUB_REPO:-IvanGlenn/HonTex}"
+REPO="${HONTEX_GITHUB_REPO:-IvanCuyler/HonTex}"
 OS="$(uname -s)"
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
