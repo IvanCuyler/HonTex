@@ -81,6 +81,25 @@ function togglePopover(wrap) {
     wrap.classList.add("open");
     const btn = wrap.querySelector(".ai-pop-btn");
     if (btn) btn.setAttribute("aria-expanded", "true");
+    // Clamp menu cleanly inside the viewport/drawer so it never overflows left or right
+    const menu = wrap.querySelector(".ai-pop-menu");
+    if (menu) {
+      menu.style.left = "";
+      menu.style.right = "";
+      const rect = menu.getBoundingClientRect();
+      const pad = 10;
+      if (rect.right > window.innerWidth - pad) {
+        menu.style.left = "auto";
+        menu.style.right = "0px";
+        const r2 = menu.getBoundingClientRect();
+        if (r2.left < pad) {
+          menu.style.right = `${Math.max(0, r2.right - (window.innerWidth - pad))}px`;
+        }
+      } else if (rect.left < pad) {
+        menu.style.left = "0px";
+        menu.style.right = "auto";
+      }
+    }
   }
 }
 

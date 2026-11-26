@@ -19,14 +19,14 @@
   --text-muted: #9ab0cb;
   --text-dim: #6f84a1;
 
-  /* Refined Studio Accents (default: calm, deeper Emerald, overridable via data-accent) */
-  --accent: #188a44;
-  --accent-hover: #137539;
-  --accent-grad: linear-gradient(180deg, #1d9a4d 0%, #137338 100%);
-  --accent-grad-hover: linear-gradient(180deg, #22ab57 0%, #178441 100%);
-  --accent-glow: rgba(24, 138, 68, 0.24);
+  /* Refined Studio Accents (default: balanced Emerald, overridable via data-accent) */
+  --accent: #1ea050;
+  --accent-hover: #188c44;
+  --accent-grad: linear-gradient(180deg, #24b05a 0%, #178a43 100%);
+  --accent-grad-hover: linear-gradient(180deg, #29be62 0%, #1b994c 100%);
+  --accent-glow: rgba(30, 160, 80, 0.26);
   --accent-fg: #f4fff7;
-  --accent-soft: rgba(24, 138, 68, 0.16);
+  --accent-soft: rgba(30, 160, 80, 0.16);
   --blue: #4da3ff;
   --blue-soft: rgba(77, 163, 255, 0.18);
   --purple: #a774eb;
@@ -108,14 +108,14 @@
 
 /* Curated Accent Themes (Settings -> Appearance) */
 [data-accent="emerald"] {
-  --accent: #188a44;
-  --accent-hover: #137539;
-  --accent-grad: linear-gradient(180deg, #1d9a4d 0%, #137338 100%);
-  --accent-grad-hover: linear-gradient(180deg, #22ab57 0%, #178441 100%);
-  --accent-glow: rgba(24, 138, 68, 0.24);
+  --accent: #1ea050;
+  --accent-hover: #188c44;
+  --accent-grad: linear-gradient(180deg, #24b05a 0%, #178a43 100%);
+  --accent-grad-hover: linear-gradient(180deg, #29be62 0%, #1b994c 100%);
+  --accent-glow: rgba(30, 160, 80, 0.26);
   --accent-fg: #f4fff7;
-  --accent-soft: rgba(24, 138, 68, 0.16);
-  --flash-line: rgba(24, 138, 68, 0.22);
+  --accent-soft: rgba(30, 160, 80, 0.16);
+  --flash-line: rgba(30, 160, 80, 0.22);
 }
 [data-accent="vice"] {
   --accent: #db3b89;
@@ -160,10 +160,10 @@
 
 /* Light-Mode Crisp Accent Contrast Overrides */
 [data-theme="light"][data-accent="emerald"] {
-  --accent: #167a3d;
-  --accent-hover: #116632;
-  --accent-soft: rgba(22, 122, 61, 0.11);
-  --flash-line: rgba(22, 122, 61, 0.14);
+  --accent: #198a45;
+  --accent-hover: #14753a;
+  --accent-soft: rgba(25, 138, 69, 0.12);
+  --flash-line: rgba(25, 138, 69, 0.15);
 }
 [data-theme="light"][data-accent="vice"] {
   --accent: #c42370;
@@ -1586,14 +1586,37 @@ select option, select optgroup {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
+.ai-composer-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 11px 0;
+  gap: 6px;
+}
+.ai-ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--text-dim);
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 2px 8px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .ai-textarea {
   width: 100%;
-  min-height: 46px;
+  min-height: 44px;
   max-height: 150px;
   resize: vertical;
   background: transparent;
   border: none;
-  padding: 10px 12px 4px;
+  padding: 7px 12px 4px;
   color: var(--text);
   font-family: var(--sans);
   font-size: 13px;
@@ -1607,35 +1630,38 @@ select option, select optgroup {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  padding: 4px 8px 7px;
-  flex-wrap: wrap;
+  gap: 4px;
+  padding: 4px 7px 7px;
+  flex-wrap: nowrap;
+  position: relative;
 }
 .ai-pop-triggers {
   display: flex;
   align-items: center;
   gap: 2px;
-  flex-wrap: wrap;
   min-width: 0;
+  flex: 1;
+  overflow: visible;
 }
 .ai-pop-wrap {
   position: relative;
+  min-width: 0;
 }
 .ai-pop-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   background: transparent;
   border: 1px solid transparent;
   border-radius: 8px;
-  padding: 4px 7px;
+  padding: 4px 6px;
   color: var(--text-muted);
   font-family: var(--sans);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  max-width: 155px;
+  max-width: 128px;
   transition: background-color 0.14s var(--ease), color 0.14s var(--ease);
 }
 .ai-pop-btn span {
@@ -1661,8 +1687,8 @@ select option, select optgroup {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 0;
-  min-width: 248px;
-  max-width: 300px;
+  width: 248px;
+  max-width: calc(100vw - 28px);
   max-height: 315px;
   overflow-y: auto;
   background: var(--bg-elev);
@@ -1677,7 +1703,11 @@ select option, select optgroup {
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.06);
 }
 .ai-pop-menu-sm {
-  min-width: 205px;
+  width: 215px;
+}
+.ai-pop-wrap[data-pop="mode"] .ai-pop-menu {
+  left: auto;
+  right: 0;
 }
 .ai-pop-wrap.open .ai-pop-menu {
   display: flex;
@@ -1752,15 +1782,7 @@ select option, select optgroup {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-left: auto;
-}
-.ai-ctx-chip {
-  font-size: 11px;
-  color: var(--text-dim);
-  max-width: 82px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  flex-shrink: 0;
 }
 .ai-send-circle {
   width: 28px;

@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="/logo-48.png?v=9" />
   <link rel="icon" type="image/png" sizes="192x192" href="/logo-192.png?v=9" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/styles.css?v=12" />
+  <link rel="stylesheet" href="/styles.css?v=13" />
 </head>
 <body>
   <div class="app-shell">
@@ -372,6 +372,9 @@
 
         <div class="ai-composer">
           <div class="ai-composer-box">
+            <div class="ai-composer-top">
+              <span id="ai-sel-hint" class="ai-ctx-chip">Whole file</span>
+            </div>
             <textarea id="ai-prompt-input" class="ai-textarea" rows="2" placeholder="Ask Gemini to edit your LaTeX..."></textarea>
             <div class="ai-composer-bar">
               <div class="ai-pop-triggers">
@@ -398,7 +401,6 @@
                 </div>
               </div>
               <div class="ai-composer-right">
-                <span id="ai-sel-hint" class="ai-ctx-chip">Whole file</span>
                 <button id="ai-send-btn" type="button" class="ai-send-circle" title="Send (Enter)" aria-label="Send">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
                 </button>
@@ -609,7 +611,7 @@
                 <span>Vice City</span>
               </button>
               <button type="button" class="swatch-card" data-pick-accent="emerald">
-                <span class="swatch-dot" style="background:#188a44;"></span>
+                <span class="swatch-dot" style="background:#1ea050;"></span>
                 <span>Emerald</span>
               </button>
               <button type="button" class="swatch-card" data-pick-accent="violet">
@@ -717,6 +719,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="/js/main.js?v=13"></script>
+  <script type="module" src="/js/main.js?v=14"></script>
 </body>
 </html>
