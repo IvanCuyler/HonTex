@@ -69,8 +69,10 @@ setEditorCompileCallback((clean, saveFirst) => (saveFirst ? saveAndCompile(clean
 async function loadEnvAndProjects() {
   state.env = await api("/api/env");
   if (state.env.ai) applyAiConfigUI(state.env.ai);
-  if (state.env.version && $("settings-version-label")) {
-    $("settings-version-label").textContent = "v" + state.env.version;
+  if (state.env.version) {
+    const vText = "v" + state.env.version;
+    if ($("settings-version-label")) $("settings-version-label").textContent = vText;
+    if ($("brand-version-tag")) $("brand-version-tag").textContent = vText;
   }
   updateSettingsTexUI();
   if (state.env.tools && !state.env.tools.pdflatex) {

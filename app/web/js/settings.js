@@ -466,6 +466,8 @@ export function bindSettingsAndCrashEvents() {
     });
   }
   $("settings-btn").addEventListener("click", () => openSettingsModal("accounts"));
+  const brandVerBtn = $("brand-version-tag");
+  if (brandVerBtn) brandVerBtn.addEventListener("click", () => openSettingsModal("updates"));
   el.updatePill.addEventListener("click", () => openSettingsModal("updates"));
   $("settings-modal-close").addEventListener("click", () => el.settingsModal.classList.remove("visible"));
   $("settings-modal-done").addEventListener("click", () => el.settingsModal.classList.remove("visible"));
