@@ -61,7 +61,9 @@ class HonTexApp:
 
         self._load_config()
         self._ai_context_cache = {}
-        self._agy_session = ai_mod.PersistentAgySession()
+        self._session_mgr = ai_mod.WarmSessionManager()
+        self._live_claude_models = []
+        self._live_openai_models = []
         self._init_file_baselines()
         if start_watcher:
             self._start_watcher()
@@ -69,7 +71,7 @@ class HonTexApp:
     def close(self):
         self._stop_watcher.set()
         try:
-            self._agy_session.close()
+            self._session_mgr.close()
         except Exception:
             pass
 
@@ -576,8 +578,13 @@ class HonTexApp:
             auth_mode = cfg["authModes"].get(p, "subscription")
             if p == "gemini":
                 p_models = (agy_flat or ai_mod.AI_PROVIDER_MODELS["gemini"]) if auth_mode == "subscription" else gem_models
+                live_api = gem_models
+            elif p == "claude":
+                p_models = self._live_claude_models or ai_mod.AI_PROVIDER_MODELS["claude"]
+                live_api = self._live_claude_models
             else:
-                p_models = ai_mod.AI_PROVIDER_MODELS[p]
+                p_models = self._live_openai_models or ai_mod.AI_PROVIDER_MODELS["chatgpt"]
+                live_api = self._live_openai_models
             cur_model = cfg["models"].get(p, "")
             if auth_mode == "apikey" and not cur_model and p_models:
                 cur_model = p_models[0]
@@ -587,11 +594,12 @@ class HonTexApp:
             configured = signed_in if auth_mode == "subscription" else bool(key)
             ident = ai_mod.get_account_identity(p) if (signed_in or cli_path) else {"email": "", "name": "", "plan": "", "method": ""}
             catalog = ai_mod.get_model_catalog(
-                p, auth_mode=auth_mode, live_api_models=gem_models if p == "gemini" else None
+                p, auth_mode=auth_mode, live_api_models=live_api if auth_mode == "apikey" else None
             )
             providers[p] = {
                 "configured": configured,
                 "signedIn": signed_in,
+                "warmed": self._session_mgr.is_warm(p),
                 "authMode": auth_mode,
                 "supportsApiKey": True,
                 "buttonLabel": spec["buttonLabel"],
@@ -617,6 +625,7 @@ class HonTexApp:
         providers["ollama"] = {
             "configured": len(ollama_models) > 0,
             "signedIn": len(ollama_models) > 0,
+            "warmed": self._session_mgr.is_warm("ollama"),
             "authMode": "local",
             "supportsApiKey": False,
             "buttonLabel": "Connect Local Ollama",
@@ -645,46 +654,56 @@ class HonTexApp:
             "appMode": cfg.get("appMode", "auto" if cfg.get("autoApply") else "edit"),
             "effort": cfg.get("effort", "low"),
             "fastMode": bool(cfg.get("fastMode", True)),
-            "warmed": self._agy_session.is_warm(),
+            "warmed": self._session_mgr.is_warm(active),
             "providers": providers,
             "detectedClis": [k for k, v in clis.items() if v],
         }
 
-    def ai_warmup(self, pid=None, chat_session_id="", force_models=False):
-        """Run all background AI setup tasks on first drawer open: fetch live models + pre-warm persistent session."""
+    def ai_warmup(self, pid=None, chat_session_id="", force_models=False, provider=None):
+        """Run background setup tasks on open/switch for ANY provider: fetch live models + pre-warm session."""
         t0 = time.time()
         cfg = ai_mod.load_ai_config(self.paths["ai_config"])
-        prov = ai_mod.normalize_provider_id(cfg.get("provider", "gemini"))
+        prov = ai_mod.normalize_provider_id(provider or cfg.get("provider", "gemini"))
         auth_mode = cfg.get("authModes", {}).get(prov, "subscription")
         proj_id = pid if (pid and pid in self.projects) else self.active_project_id
         proj_root = Path(self.projects[proj_id]["path"]) if (proj_id and proj_id in self.projects) else None
         mdl = (cfg.get("models") or {}).get(prov, "")
+        eff = cfg.get("effort", "low")
         clis = ai_mod.detect_ai_clis()
         warm_info = {"warm": False, "reused": False}
         errors = []
 
-        if prov == "gemini" and auth_mode == "subscription" and ai_mod.is_account_connected("gemini", cfg, clis.get("gemini")):
-            def _fetch_models():
-                try:
-                    ai_mod.fetch_agy_models(force=force_models)
-                except Exception as exc:
-                    errors.append(str(exc))
+        # Only warm if provider is actually configured (signed in, has API key, or local Ollama running)
+        can_warm = False
+        if prov == "ollama":
+            can_warm = True
+        elif auth_mode == "apikey":
+            k, _ = ai_mod.resolve_provider_key(cfg, prov)
+            can_warm = bool(k)
+        else:
+            can_warm = ai_mod.is_account_connected(prov, cfg, clis.get(prov))
 
-            def _warm_proc():
-                try:
-                    warm_info.update(self._agy_session.warmup(model=mdl, cwd=proj_root, chat_session_id=chat_session_id))
-                except Exception as exc:
-                    errors.append(str(exc))
-
-            t_m = threading.Thread(target=_fetch_models, daemon=True)
-            t_w = threading.Thread(target=_warm_proc, daemon=True)
-            t_m.start()
-            t_w.start()
-            t_m.join(timeout=16)
-            t_w.join(timeout=26)
+        if can_warm:
+            try:
+                res = self._session_mgr.warmup_provider(
+                    prov, cfg, model=mdl, effort=eff, cwd=proj_root,
+                    chat_session_id=chat_session_id, force_models=force_models,
+                )
+                warm_info.update(res or {})
+                live_models = warm_info.get("models") or []
+                if live_models and auth_mode == "apikey":
+                    if prov == "gemini":
+                        self._live_gemini_models = live_models
+                    elif prov == "claude":
+                        self._live_claude_models = live_models
+                    elif prov == "chatgpt":
+                        self._live_openai_models = live_models
+            except Exception as exc:
+                errors.append(str(exc))
 
         return {
             "ok": True,
+            "provider": prov,
             "warmed": bool(warm_info.get("warm")),
             "reused": bool(warm_info.get("reused")),
             "durationMs": int((time.time() - t0) * 1000),
@@ -692,24 +711,23 @@ class HonTexApp:
             "config": self.get_public_ai_config(),
         }
 
-    def ai_reset_session(self, pid=None, chat_session_id=""):
-        self._agy_session.close()
+    def ai_reset_session(self, pid=None, chat_session_id="", provider=None):
+        self._session_mgr.close(provider=provider)
         self._ai_context_cache.clear()
         return {"ok": True}
 
     def save_ai_config(self, updates):
         ai_mod.save_ai_config(self.paths["ai_config"], updates)
         pub = self.get_public_ai_config()
-        # If model changed on Gemini personal account, quietly re-warm in the background
-        if "model" in updates and pub.get("provider") == "gemini":
-            gem = (pub.get("providers") or {}).get("gemini") or {}
-            if gem.get("signedIn") and gem.get("authMode") == "subscription":
-                proj_root = Path(self.projects[self.active_project_id]["path"]) if self.active_project_id in self.projects else None
-                new_mdl = gem.get("model") or ""
+        # Quietly re-warm ANY configured provider in the background when model or effort changes
+        if "model" in updates or "effort" in updates:
+            active = pub.get("provider", "gemini")
+            p_state = (pub.get("providers") or {}).get(active) or {}
+            if p_state.get("configured"):
                 sess_id = str(updates.get("chatSessionId") or "")
-                def _rewarm():
+                def _rewarm(p=active, sid=sess_id):
                     try:
-                        self._agy_session.warmup(model=new_mdl, cwd=proj_root, chat_session_id=sess_id)
+                        self.ai_warmup(pid=self.active_project_id, chat_session_id=sid, provider=p)
                     except Exception:
                         pass
                 threading.Thread(target=_rewarm, daemon=True).start()
@@ -822,11 +840,18 @@ class HonTexApp:
         sys_prompt = ai_mod.LATEX_AI_ASK_PROMPT if effective_mode == "ask" else ai_mod.LATEX_AI_SYSTEM_PROMPT
         meta_out = {}
 
-        # Fast path: persistent warm `agy --input-format stream-json` session for Google Gemini!
-        use_warm_agy = (prov == "gemini" and auth_mode == "subscription" and bool(ai_mod.find_cli_executable("agy")))
+        # Fast path: unified warm persistent sessions across ALL subscription CLIs (Gemini, Claude, ChatGPT)!
+        spec = ai_mod.CLI_SPECS.get(prov)
+        use_warm_cli = (
+            prov in ("gemini", "claude", "chatgpt")
+            and auth_mode == "subscription"
+            and bool(spec and ai_mod.find_cli_executable(spec["binary"]))
+        )
         try:
-            if use_warm_agy:
-                reusing = self._agy_session.has_prior_turns(model=mdl, cwd=proj_root, chat_session_id=chat_session_id)
+            if use_warm_cli:
+                reusing = self._session_mgr.has_prior_turns(
+                    prov, model=mdl, effort=eff, cwd=proj_root, chat_session_id=chat_session_id,
+                )
                 msgs = self._build_ai_messages(
                     pid, rel_file, cur_content, prompt, selection, include_errors,
                     history=[] if reusing else history,
@@ -841,9 +866,9 @@ class HonTexApp:
                     turn_payload = mode_hint + "\n\n" + msgs[-1]["content"]
                 else:
                     turn_payload = ai_mod._format_cli_prompt(msgs, sys_prompt)
-                reply = self._agy_session.send_turn(
-                    turn_payload, model=mdl, cwd=proj_root, chat_session_id=chat_session_id,
-                    on_delta=on_delta, meta_out=meta_out,
+                reply = self._session_mgr.send_turn(
+                    turn_payload, provider=prov, model=mdl, effort=eff, cwd=proj_root,
+                    chat_session_id=chat_session_id, on_delta=on_delta, meta_out=meta_out,
                 )
             else:
                 msgs = self._build_ai_messages(

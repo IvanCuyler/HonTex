@@ -520,6 +520,93 @@ class TestApiFailFastAndConfigMigration(unittest.TestCase):
             self.assertEqual(json.loads(fake.written[0])["event"], "user")
             sess.close()
 
+    def test_universal_warmup_and_sessions_for_claude_chatgpt_and_ollama(self):
+        # 1. Claude persistent stream-json session + --effort flag
+        class _FakeClaudeProc:
+            def __init__(self):
+                self.written = []
+                self.closed = False
+                self._out = iter([
+                    json.dumps({"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "text": "Hi from Claude"}}}) + "\n",
+                    json.dumps({"type": "result", "result": "Hi from Claude"}) + "\n",
+                ])
+                self.stdin = self
+                self.stdout = self
+                self.stderr = None
+
+            def poll(self):
+                return 0 if self.closed else None
+
+            def write(self, s):
+                self.written.append(s)
+
+            def flush(self):
+                pass
+
+            def close(self):
+                self.closed = True
+
+            def terminate(self):
+                self.closed = True
+
+            def wait(self, timeout=None):
+                return 0
+
+            def readline(self):
+                return next(self._out, "")
+
+        mgr = ai_mod.WarmSessionManager()
+        fake_cl = _FakeClaudeProc()
+        with mock.patch.object(ai_mod, "find_cli_executable", return_value="claude.exe"), \
+             mock.patch("subprocess.Popen", return_value=fake_cl) as popen_mock:
+            cfg = {"authModes": {"claude": "subscription"}, "models": {"claude": "claude-sonnet-4-20250514"}, "effort": "high"}
+            w = mgr.warmup_provider("claude", cfg, chat_session_id="c1")
+            self.assertTrue(w["warm"])
+            self.assertTrue(mgr.is_warm("claude"))
+            spawned_cmd = popen_mock.call_args[0][0]
+            self.assertIn("--input-format", spawned_cmd)
+            self.assertIn("--effort", spawned_cmd)
+            self.assertEqual(spawned_cmd[spawned_cmd.index("--effort") + 1], "high")
+            reply = mgr.send_turn("Hello", provider="claude", model="claude-sonnet-4-20250514", effort="high", chat_session_id="c1")
+            self.assertEqual(reply, "Hi from Claude")
+            self.assertEqual(json.loads(fake_cl.written[0])["type"], "user")
+            self.assertTrue(mgr.has_prior_turns("claude", model="claude-sonnet-4-20250514", effort="high", chat_session_id="c1"))
+
+        # 2. ChatGPT Codex warmup + automatic thread_id resume on Turn 2 + reasoning effort override
+        seen_cmds = []
+
+        def fake_oneshot(provider, cmd, uses_stdin, payload, cwd, timeout, on_delta, parser_state):
+            seen_cmds.append(cmd)
+            if len(seen_cmds) == 1:
+                parser_state["thread_id"] = "thr_abc123"
+                return "First reply"
+            return "Resumed reply"
+
+        with mock.patch.object(ai_mod, "find_cli_executable", return_value="codex.cmd"), \
+             mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout="codex 1.0")), \
+             mock.patch.object(ai_mod, "_run_oneshot_cli", side_effect=fake_oneshot):
+            cfg_cg = {"authModes": {"chatgpt": "subscription"}, "models": {"chatgpt": "gpt-4.1"}, "effort": "high"}
+            w_cg = mgr.warmup_provider("chatgpt", cfg_cg, chat_session_id="x1")
+            self.assertTrue(w_cg["warm"])
+            r1 = mgr.send_turn("Turn 1", provider="chatgpt", model="gpt-4.1", effort="high", chat_session_id="x1")
+            self.assertEqual(r1, "First reply")
+            self.assertTrue(mgr.has_prior_turns("chatgpt", model="gpt-4.1", effort="high", chat_session_id="x1"))
+            r2 = mgr.send_turn("Turn 2", provider="chatgpt", model="gpt-4.1", effort="high", chat_session_id="x1")
+            self.assertEqual(r2, "Resumed reply")
+            self.assertIn("resume", seen_cmds[1])
+            self.assertIn("thr_abc123", seen_cmds[1])
+            self.assertIn("model_reasoning_effort=high", seen_cmds[1])
+
+        # 3. Ollama warmup pre-loads local model via keep_alive
+        with mock.patch.object(ai_mod, "probe_ollama_models", return_value=["qwen2.5-coder:7b"]), \
+             mock.patch.object(ai_mod, "prewarm_ollama_model", return_value=True) as pre_mock:
+            cfg_ol = {"authModes": {}, "models": {"ollama": "qwen2.5-coder:7b"}, "baseUrls": {"ollama": "http://127.0.0.1:11434"}}
+            w_ol = mgr.warmup_provider("ollama", cfg_ol)
+            self.assertTrue(w_ol["warm"])
+            self.assertTrue(w_ol["preloaded"])
+            pre_mock.assert_called_once()
+        mgr.close()
+
 
 class TestHonTexAppLifecycle(unittest.TestCase):
     def test_projects_files_snapshots_mirror_and_compile(self):

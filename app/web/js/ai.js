@@ -398,7 +398,7 @@ export function applyAiConfigUI(cfg) {
   el.aiPromptInput.placeholder = `Ask ${meta.name} to edit your LaTeX...`;
 
   if (!state.aiWarmupPromise) {
-    if (pState.configured && (cfg.warmed || prov !== "gemini")) {
+    if (pState.configured && (pState.warmed || cfg.warmed)) {
       setWarmIndicator("ready");
     } else {
       setWarmIndicator("");
@@ -520,7 +520,7 @@ export async function switchAiProvider(prov) {
     const saved = await api("/api/ai/config", { method: "POST", body: JSON.stringify({ provider: prov }) });
     applyAiConfigUI(saved);
     const pState = (saved.providers && saved.providers[prov]) || {};
-    if (prov === "gemini" && pState.configured && !saved.warmed) {
+    if (pState.configured && !pState.warmed) {
       runAiWarmup(false);
     }
   } catch (err) {
@@ -793,7 +793,7 @@ export function toggleAiDrawer(forceState = null) {
       applyAiConfigUI(fresh);
       const prov = fresh.provider || "gemini";
       const pState = (fresh.providers && fresh.providers[prov]) || {};
-      if (pState.configured && (!state.aiWarmedOnce || !fresh.warmed)) {
+      if (pState.configured && (!state.aiWarmedOnce || !pState.warmed)) {
         runAiWarmup(false);
       }
     }).catch(() => {});

@@ -412,11 +412,13 @@ def make_handler(app):
                         pid=body.get("projectId"),
                         chat_session_id=body.get("chatSessionId", ""),
                         force_models=bool(body.get("forceModels", False)),
+                        provider=body.get("provider"),
                     ))
                 if path == "/api/ai/reset-session":
                     return self._send_json(app.ai_reset_session(
                         pid=body.get("projectId"),
                         chat_session_id=body.get("chatSessionId", ""),
+                        provider=body.get("provider"),
                     ))
                 if path == "/api/ai/refresh-models":
                     return self._send_json(app.get_public_ai_config(refresh_live=True))

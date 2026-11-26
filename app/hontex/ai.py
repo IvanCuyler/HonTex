@@ -942,16 +942,37 @@ def get_model_catalog(provider, auth_mode="subscription", live_api_models=None, 
             })
         return out
     if prov == "claude":
+        if auth_mode == "apikey" and live_api_models:
+            out = []
+            for m in live_api_models:
+                ml = m.lower()
+                is_haiku = "haiku" in ml
+                efforts = [{"key": "low", "label": "Fast", "modelId": m}] if is_haiku else [
+                    {"key": "low", "label": "Low", "modelId": m},
+                    {"key": "medium", "label": "Medium", "modelId": m},
+                    {"key": "high", "label": "High", "modelId": m},
+                ]
+                out.append({"family": m, "subtitle": "Claude API", "efforts": efforts})
+            return out
         return [
             {
                 "family": "Claude Sonnet 4",
                 "subtitle": MODEL_FAMILY_SUBTITLES["Claude Sonnet 4"],
-                "efforts": [{"key": "medium", "label": "Standard", "modelId": "claude-sonnet-4-20250514"}],
+                "efforts": [
+                    {"key": "low", "label": "Low", "modelId": "claude-sonnet-4-20250514"},
+                    {"key": "medium", "label": "Medium", "modelId": "claude-sonnet-4-20250514"},
+                    {"key": "high", "label": "High", "modelId": "claude-sonnet-4-20250514"},
+                ],
             },
             {
                 "family": "Claude Opus 4",
                 "subtitle": MODEL_FAMILY_SUBTITLES["Claude Opus 4"],
-                "efforts": [{"key": "high", "label": "Deep", "modelId": "claude-opus-4-20250514"}],
+                "efforts": [
+                    {"key": "low", "label": "Low", "modelId": "claude-opus-4-20250514"},
+                    {"key": "medium", "label": "Medium", "modelId": "claude-opus-4-20250514"},
+                    {"key": "high", "label": "High", "modelId": "claude-opus-4-20250514"},
+                    {"key": "xhigh", "label": "XHigh", "modelId": "claude-opus-4-20250514"},
+                ],
             },
             {
                 "family": "Claude 3.5 Haiku",
@@ -960,26 +981,50 @@ def get_model_catalog(provider, auth_mode="subscription", live_api_models=None, 
             },
         ]
     if prov == "chatgpt":
+        if auth_mode == "apikey" and live_api_models:
+            out = []
+            for m in live_api_models:
+                ml = m.lower()
+                is_mini = "mini" in ml and not ml.startswith(("o1", "o3", "o4"))
+                efforts = [{"key": "low", "label": "Fast", "modelId": m}] if is_mini else [
+                    {"key": "low", "label": "Low", "modelId": m},
+                    {"key": "medium", "label": "Medium", "modelId": m},
+                    {"key": "high", "label": "High", "modelId": m},
+                ]
+                out.append({"family": m, "subtitle": "OpenAI API", "efforts": efforts})
+            return out
         return [
             {
                 "family": "GPT-4.1",
                 "subtitle": MODEL_FAMILY_SUBTITLES["GPT-4.1"],
-                "efforts": [{"key": "medium", "label": "Standard", "modelId": "gpt-4.1"}],
+                "efforts": [
+                    {"key": "low", "label": "Low", "modelId": "gpt-4.1"},
+                    {"key": "medium", "label": "Medium", "modelId": "gpt-4.1"},
+                    {"key": "high", "label": "High", "modelId": "gpt-4.1"},
+                ],
             },
             {
                 "family": "GPT-4o",
                 "subtitle": MODEL_FAMILY_SUBTITLES["GPT-4o"],
-                "efforts": [{"key": "medium", "label": "Standard", "modelId": "gpt-4o"}],
+                "efforts": [
+                    {"key": "low", "label": "Low", "modelId": "gpt-4o"},
+                    {"key": "medium", "label": "Medium", "modelId": "gpt-4o"},
+                    {"key": "high", "label": "High", "modelId": "gpt-4o"},
+                ],
+            },
+            {
+                "family": "o3-mini",
+                "subtitle": MODEL_FAMILY_SUBTITLES["o3-mini"],
+                "efforts": [
+                    {"key": "low", "label": "Low", "modelId": "o3-mini"},
+                    {"key": "medium", "label": "Medium", "modelId": "o3-mini"},
+                    {"key": "high", "label": "High", "modelId": "o3-mini"},
+                ],
             },
             {
                 "family": "GPT-4o Mini",
                 "subtitle": MODEL_FAMILY_SUBTITLES["GPT-4o Mini"],
                 "efforts": [{"key": "low", "label": "Fast", "modelId": "gpt-4o-mini"}],
-            },
-            {
-                "family": "o3-mini",
-                "subtitle": MODEL_FAMILY_SUBTITLES["o3-mini"],
-                "efforts": [{"key": "high", "label": "Reasoning", "modelId": "o3-mini"}],
             },
         ]
     if prov == "ollama":
@@ -993,6 +1038,61 @@ def get_model_catalog(provider, auth_mode="subscription", live_api_models=None, 
             for m in ms
         ]
     return []
+
+
+def fetch_live_claude_models(api_key, base_url="https://api.anthropic.com"):
+    """Discover available Anthropic models for API-key users (best-effort, fast timeout)."""
+    if not api_key:
+        return []
+    try:
+        url = (base_url or "https://api.anthropic.com").rstrip("/") + "/v1/models"
+        req = urllib.request.Request(
+            url,
+            headers={"x-api-key": api_key, "anthropic-version": "2023-06-01"},
+        )
+        with urllib.request.urlopen(req, timeout=4.5) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        return [m["id"] for m in (data.get("data") or []) if isinstance(m, dict) and m.get("id")][:20]
+    except Exception:
+        return []
+
+
+def fetch_live_openai_models(api_key, base_url="https://api.openai.com/v1"):
+    """Discover available OpenAI chat models for API-key users (best-effort, fast timeout)."""
+    if not api_key:
+        return []
+    try:
+        url = (base_url or "https://api.openai.com/v1").rstrip("/") + "/models"
+        req = urllib.request.Request(url, headers={"Authorization": "Bearer " + api_key})
+        with urllib.request.urlopen(req, timeout=4.5) as resp:
+            data = json.loads(resp.read().decode("utf-8", errors="replace"))
+        out = []
+        for m in (data.get("data") or []):
+            mid = m.get("id", "") if isinstance(m, dict) else ""
+            if mid.startswith(("gpt-4", "gpt-5", "o1", "o3", "o4")) and not any(x in mid for x in ("audio", "realtime", "transcribe", "tts", "image", "search")):
+                out.append(mid)
+        return sorted(out, reverse=True)[:20]
+    except Exception:
+        return []
+
+
+def prewarm_ollama_model(base_url, model):
+    """Ask local Ollama to load the active model into memory ahead of the user's first prompt."""
+    try:
+        safe_base = validate_provider_base_url("ollama", base_url or "http://127.0.0.1:11434")
+        mdl = validate_model_id(model) if model else "qwen2.5-coder:7b"
+        payload = json.dumps({"model": mdl, "keep_alive": "10m"}).encode("utf-8")
+        req = urllib.request.Request(
+            safe_base + "/api/generate",
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            resp.read(256)
+        return True
+    except Exception:
+        return False
 
 
 def fetch_live_gemini_models(api_key, force=False):
@@ -1255,8 +1355,8 @@ def _format_http_error(provider_label, he):
 
 # --- Subscription CLI Live Streaming Engine ---
 
-def build_cli_invocation(provider, exe, model="", prompt_text="", effort="low"):
-    """Construct safe, non-interactive streaming connector arguments."""
+def build_cli_invocation(provider, exe, model="", prompt_text="", effort="low", thread_id=""):
+    """Construct safe, non-interactive streaming connector arguments with effort parity across vendors."""
     mdl = validate_model_id(model) if model else ""
     eff = effort if effort in ALLOWED_EFFORTS else "low"
     if provider == "gemini":
@@ -1284,11 +1384,19 @@ def build_cli_invocation(provider, exe, model="", prompt_text="", effort="low"):
         ]
         if mdl:
             cmd.extend(["--model", mdl])
+        claude_eff = "max" if eff == "xhigh" else eff
+        if claude_eff in ("low", "medium", "high", "max"):
+            cmd.extend(["--effort", claude_eff])
         return cmd, True
     if provider == "chatgpt":
-        cmd = [exe, "exec", "--json", "-"]
+        safe_tid = re.sub(r"[^a-zA-Z0-9._-]", "", str(thread_id or ""))[:120]
+        if safe_tid:
+            cmd = [exe, "exec", "resume", safe_tid, "--json", "-"]
+        else:
+            cmd = [exe, "exec", "--json", "-"]
         if mdl:
             cmd.extend(["--model", mdl])
+        cmd.extend(["-c", "model_reasoning_effort=" + eff])
         return cmd, True
     raise ValueError("Unsupported connector provider: {}".format(provider))
 
@@ -1343,11 +1451,13 @@ def parse_cli_stream_line(provider, raw_line, parser_state):
 
     etype = str(obj.get("type") or "")
 
-    # Capture active model metadata if reported by init/assistant events
+    # Capture active model & Codex thread metadata if reported by init/thread.started events
     if obj.get("model") and isinstance(obj.get("model"), str):
         parser_state["model"] = obj["model"]
     elif isinstance(obj.get("message"), dict) and obj["message"].get("model"):
         parser_state["model"] = str(obj["message"]["model"])
+    if etype == "thread.started" and isinstance(obj.get("thread_id"), str) and obj["thread_id"]:
+        parser_state["thread_id"] = obj["thread_id"]
 
     # Structured error events
     if etype in ("error", "turn.failed") or (etype == "result" and obj.get("is_error")):
@@ -1437,41 +1547,67 @@ def _format_cli_prompt(messages, system_prompt):
     return "\n\n".join(blocks) + "\n"
 
 
-class PersistentAgySession:
-    """Keeps a single hidden `agy --input-format stream-json --output-format stream-json` worker warm.
+class WarmSessionManager:
+    """Unified background warmup & persistent multi-turn session manager across ALL providers.
 
-    Eliminates the ~3.5s cold-start on every chat turn, avoids Windows' 32KB command-line limit,
-    and preserves server-side conversation KV cache across turns with zero visible console window.
+    - Gemini (`agy`): persistent hidden `--input-format stream-json --output-format stream-json` worker.
+    - Claude (`claude`): persistent hidden `--print --input-format stream-json --output-format stream-json` worker.
+    - ChatGPT (`codex`): pre-warms binary/cache on open and chains multi-turn `codex exec resume <thread_id>`.
+    - Ollama: pre-loads the active local model into memory via `/api/generate` (`keep_alive`).
+    - API-Key providers (Gemini/Claude/ChatGPT): pre-fetches live models & warms endpoint caches.
     """
 
     def __init__(self):
         self._lock = threading.Lock()
-        self._proc = None
-        self._key = None  # (model_id, cwd_str, chat_session_id)
-        self._turn_count = 0
-        self._active_model = ""
-        self._stderr_tail = []
+        self._procs = {}       # provider -> subprocess.Popen (persistent workers for gemini/claude)
+        self._keys = {}        # provider -> (model, effort, cwd_str, chat_session_id)
+        self._turns = {}       # provider -> int completed turns on current session
+        self._models = {}      # provider -> resolved active model string
+        self._stderrs = {}     # provider -> list[str]
+        self._codex_threads = {}  # (model, effort, cwd_str, chat_session_id) -> thread_id
+        self._warm_ready = {}  # provider -> float timestamp of last warmup
 
-    def is_warm(self, model=None, cwd=None, chat_session_id=None):
+    def is_warm(self, provider=None, model=None, effort=None, cwd=None, chat_session_id=None):
         with self._lock:
-            if not self._proc or self._proc.poll() is not None:
+            if provider is None:
+                return any(self._is_provider_warm_locked(p) for p in ALLOWED_PROVIDERS)
+            prov = normalize_provider_id(provider)
+            if not self._is_provider_warm_locked(prov):
                 return False
-            if model is None and cwd is None and chat_session_id is None:
+            if model is None and effort is None and cwd is None and chat_session_id is None:
                 return True
-            want = (model or "", str(cwd) if cwd else "", str(chat_session_id or ""))
-            return self._key == want
+            want = (model or "", effort or "low", str(cwd) if cwd else "", str(chat_session_id or ""))
+            if prov in ("gemini", "claude"):
+                return self._keys.get(prov) == want
+            return True
 
-    def has_prior_turns(self, model="", cwd=None, chat_session_id=""):
+    def _is_provider_warm_locked(self, prov):
+        if prov in ("gemini", "claude"):
+            proc = self._procs.get(prov)
+            if proc and proc.poll() is None:
+                return True
+        ts = self._warm_ready.get(prov, 0.0)
+        return bool(ts and (time.time() - ts) < 600)
+
+    def has_prior_turns(self, provider="gemini", model="", effort="low", cwd=None, chat_session_id=""):
+        prov = normalize_provider_id(provider)
         with self._lock:
-            want = (model or "", str(cwd) if cwd else "", str(chat_session_id or ""))
-            return bool(self._proc and self._proc.poll() is None and self._key == want and self._turn_count > 0)
+            want = (model or "", effort or "low", str(cwd) if cwd else "", str(chat_session_id or ""))
+            if prov in ("gemini", "claude"):
+                proc = self._procs.get(prov)
+                return bool(proc and proc.poll() is None and self._keys.get(prov) == want and self._turns.get(prov, 0) > 0)
+            if prov == "chatgpt":
+                return want in self._codex_threads
+            return False
 
-    def _close_locked(self):
-        proc = self._proc
-        self._proc = None
-        self._key = None
-        self._turn_count = 0
-        self._stderr_tail = []
+    def _close_provider_locked(self, prov):
+        proc = self._procs.pop(prov, None)
+        self._keys.pop(prov, None)
+        self._turns.pop(prov, None)
+        self._stderrs.pop(prov, None)
+        self._warm_ready.pop(prov, None)
+        if prov == "chatgpt":
+            self._codex_threads.clear()
         if proc:
             try:
                 if proc.stdin:
@@ -1487,9 +1623,13 @@ class PersistentAgySession:
                 except Exception:
                     pass
 
-    def close(self):
+    def close(self, provider=None):
         with self._lock:
-            self._close_locked()
+            if provider:
+                self._close_provider_locked(normalize_provider_id(provider))
+            else:
+                for p in list(set(list(self._procs.keys()) + list(self._warm_ready.keys()) + ["chatgpt"])):
+                    self._close_provider_locked(p)
 
     def _drain_stderr(self, stream, buf_ref):
         try:
@@ -1501,29 +1641,51 @@ class PersistentAgySession:
         except Exception:
             pass
 
-    def _ensure_started_locked(self, model="", cwd=None, chat_session_id="", timeout=25):
+    def _ensure_persistent_locked(self, prov, model="", effort="low", cwd=None, chat_session_id="", timeout=25):
         mdl = validate_model_id(model) if model else ""
+        eff = effort if effort in ALLOWED_EFFORTS else "low"
         cwd_str = str(cwd) if (cwd and Path(cwd).is_dir()) else ""
-        want = (mdl, cwd_str, str(chat_session_id or ""))
-        if self._proc and self._proc.poll() is None and self._key == want:
+        want = (mdl, eff, cwd_str, str(chat_session_id or ""))
+        cur = self._procs.get(prov)
+        if cur and cur.poll() is None and self._keys.get(prov) == want:
             return True
 
-        self._close_locked()
-        exe = find_cli_executable("agy")
+        self._close_provider_locked(prov)
+        spec = CLI_SPECS[prov]
+        exe = find_cli_executable(spec["binary"])
         if not exe:
             raise AIProviderError(
-                "You're not signed in to Gemini yet. Click 'Sign in with Google' to connect your Google account.",
+                "You're not signed in to {} yet. Click '{}' to connect your {}.".format(
+                    spec["displayName"], spec["buttonLabel"], spec["accountLabel"]
+                ),
                 kind="auth", auth_required=True,
             )
 
-        cmd = [
-            exe,
-            "--input-format", "stream-json",
-            "--output-format", "stream-json",
-            "--disable-slash-commands",
-        ]
-        if mdl:
-            cmd.extend(["--model", mdl])
+        if prov == "gemini":
+            cmd = [
+                exe,
+                "--input-format", "stream-json",
+                "--output-format", "stream-json",
+                "--disable-slash-commands",
+            ]
+            if mdl:
+                cmd.extend(["--model", mdl])
+        elif prov == "claude":
+            cmd = [
+                exe,
+                "--print",
+                "--input-format", "stream-json",
+                "--output-format", "stream-json",
+                "--verbose",
+                "--include-partial-messages",
+            ]
+            if mdl:
+                cmd.extend(["--model", mdl])
+            claude_eff = "max" if eff == "xhigh" else eff
+            if claude_eff in ("low", "medium", "high", "max"):
+                cmd.extend(["--effort", claude_eff])
+        else:
+            raise ValueError("Not a persistent stream-json CLI provider: {}".format(prov))
 
         proc = subprocess.Popen(
             cmd,
@@ -1540,71 +1702,191 @@ class PersistentAgySession:
         if proc.stderr:
             threading.Thread(target=self._drain_stderr, args=(proc.stderr, stderr_buf), daemon=True).start()
 
-        # Wait for the single initial `init` event so startup finishes during warmup!
-        init_line = ""
-        init_err = []
+        active_mdl = mdl or "Account Default"
+        if prov == "gemini":
+            # agy immediately emits an `init` event once connected & ready
+            init_line = ""
+            init_err = []
 
-        def _read_init():
-            nonlocal init_line
-            try:
-                assert proc.stdout is not None
-                init_line = proc.stdout.readline()
-            except Exception as e:
-                init_err.append(str(e))
+            def _read_init():
+                nonlocal init_line
+                try:
+                    assert proc.stdout is not None
+                    init_line = proc.stdout.readline()
+                except Exception as e:
+                    init_err.append(str(e))
 
-        t = threading.Thread(target=_read_init, daemon=True)
-        t.start()
-        t.join(timeout=timeout)
-        if t.is_alive() or not init_line:
+            t = threading.Thread(target=_read_init, daemon=True)
+            t.start()
+            t.join(timeout=timeout)
+            if t.is_alive() or not init_line:
+                try:
+                    proc.kill()
+                except Exception:
+                    pass
+                err_txt = sanitize_diagnostic_text(" ".join(stderr_buf[-5:]) or (init_err[0] if init_err else "Warmup timed out"), 320)
+                needs_auth = bool(AUTH_ERROR_PATTERN.search(err_txt))
+                raise AIProviderError(
+                    "{} connector failed to start: {}".format(spec["displayName"], err_txt),
+                    kind="auth" if needs_auth else "cli_error",
+                    auth_required=needs_auth,
+                )
             try:
-                proc.kill()
+                init_obj = json.loads(init_line)
+                if isinstance(init_obj, dict):
+                    im = (init_obj.get("init") or {}).get("model")
+                    if isinstance(im, str) and im:
+                        active_mdl = im
             except Exception:
                 pass
-            err_txt = sanitize_diagnostic_text(" ".join(stderr_buf[-5:]) or (init_err[0] if init_err else "Warmup timed out"), 320)
-            needs_auth = bool(AUTH_ERROR_PATTERN.search(err_txt))
-            raise AIProviderError(
-                "Gemini connector failed to start: {}".format(err_txt),
-                kind="auth" if needs_auth else "cli_error",
-                auth_required=needs_auth,
-            )
+        else:
+            # Claude emits `init` upon receiving the first message; give runtime a brief settle check
+            time.sleep(0.35)
+            if proc.poll() is not None:
+                err_txt = sanitize_diagnostic_text(" ".join(stderr_buf[-5:]) or "Exited immediately", 320)
+                needs_auth = bool(AUTH_ERROR_PATTERN.search(err_txt))
+                raise AIProviderError(
+                    "{} connector failed to start: {}".format(spec["displayName"], err_txt),
+                    kind="auth" if needs_auth else "cli_error",
+                    auth_required=needs_auth,
+                )
 
-        active_mdl = mdl or "Account Default"
-        try:
-            init_obj = json.loads(init_line)
-            if isinstance(init_obj, dict):
-                im = (init_obj.get("init") or {}).get("model")
-                if isinstance(im, str) and im:
-                    active_mdl = im
-        except Exception:
-            pass
-
-        self._proc = proc
-        self._key = want
-        self._turn_count = 0
-        self._active_model = active_mdl
-        self._stderr_tail = stderr_buf
+        self._procs[prov] = proc
+        self._keys[prov] = want
+        self._turns[prov] = 0
+        self._models[prov] = active_mdl
+        self._stderrs[prov] = stderr_buf
+        self._warm_ready[prov] = time.time()
         return False
 
-    def warmup(self, model="", cwd=None, chat_session_id="", timeout=25):
-        with self._lock:
-            reused = self._ensure_started_locked(model=model, cwd=cwd, chat_session_id=chat_session_id, timeout=timeout)
-            return {"warm": True, "reused": reused, "model": self._active_model}
+    def warmup_provider(self, provider, cfg, model="", effort=None, cwd=None, chat_session_id="", force_models=False):
+        """Warm up ANY provider (Gemini, Claude, ChatGPT, or Ollama — subscription or API key)."""
+        prov = normalize_provider_id(provider)
+        auth_mode = (cfg.get("authModes") or {}).get(prov, "subscription")
+        mdl = model or (cfg.get("models") or {}).get(prov, "")
+        raw_eff = (effort or cfg.get("effort") or "low").strip().lower()
+        eff = raw_eff if raw_eff in ALLOWED_EFFORTS else "low"
+        base_url = (cfg.get("baseUrls") or {}).get(prov, "")
 
-    def send_turn(self, prompt_text, model="", cwd=None, chat_session_id="", on_delta=None, timeout=150, meta_out=None):
+        if prov == "ollama":
+            models = probe_ollama_models(base_url or "http://127.0.0.1:11434")
+            target_mdl = mdl or (models[0] if models else "")
+            preloaded = prewarm_ollama_model(base_url, target_mdl) if target_mdl else False
+            with self._lock:
+                if models:
+                    self._warm_ready["ollama"] = time.time()
+            return {"warm": bool(models), "reused": False, "preloaded": preloaded, "models": models}
+
+        if auth_mode == "apikey":
+            api_key, _ = resolve_provider_key(cfg, prov)
+            if not api_key:
+                return {"warm": False, "reused": False, "models": []}
+            live = []
+            if prov == "gemini":
+                live = fetch_live_gemini_models(api_key, force=force_models)
+            elif prov == "claude":
+                live = fetch_live_claude_models(api_key, base_url=base_url)
+            elif prov == "chatgpt":
+                live = fetch_live_openai_models(api_key, base_url=base_url)
+            with self._lock:
+                self._warm_ready[prov] = time.time()
+            return {"warm": True, "reused": False, "models": live}
+
+        # Subscription CLI warmup
+        if prov in ("gemini", "claude"):
+            extra_err = []
+            if prov == "gemini":
+                t_m = threading.Thread(target=lambda: fetch_agy_models(force=force_models), daemon=True)
+                t_m.start()
+            with self._lock:
+                reused = self._ensure_persistent_locked(
+                    prov, model=mdl, effort=eff, cwd=cwd, chat_session_id=chat_session_id, timeout=25,
+                )
+            if prov == "gemini":
+                t_m.join(timeout=15)
+            return {"warm": True, "reused": reused, "model": self._models.get(prov, mdl), "warnings": extra_err}
+
+        if prov == "chatgpt":
+            exe = find_cli_executable("codex")
+            if not exe:
+                return {"warm": False, "reused": False}
+            try:
+                subprocess.run(
+                    [exe, "--version"],
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    encoding="utf-8",
+                    errors="replace",
+                    timeout=10,
+                    **hidden_subprocess_kwargs(),
+                )
+            except Exception:
+                pass
+            with self._lock:
+                self._warm_ready["chatgpt"] = time.time()
+            return {"warm": True, "reused": False, "model": mdl or "Account Default"}
+
+        return {"warm": False, "reused": False}
+
+    def warmup(self, model="", cwd=None, chat_session_id="", timeout=25, provider="gemini", effort="low"):
+        """Direct persistent worker warmup helper (backwards-compatible with PersistentAgySession)."""
+        prov = normalize_provider_id(provider)
         with self._lock:
-            self._ensure_started_locked(model=model, cwd=cwd, chat_session_id=chat_session_id, timeout=25)
-            proc = self._proc
+            reused = self._ensure_persistent_locked(
+                prov, model=model, effort=effort, cwd=cwd, chat_session_id=chat_session_id, timeout=timeout,
+            )
+            return {"warm": True, "reused": reused, "model": self._models.get(prov, model)}
+
+    def send_turn(self, prompt_text, provider="gemini", model="", effort="low", cwd=None, chat_session_id="", on_delta=None, timeout=150, meta_out=None):
+        """Run one streaming turn over a persistent worker (Gemini/Claude) or resumed Codex thread (ChatGPT)."""
+        prov = normalize_provider_id(provider)
+        spec = CLI_SPECS[prov]
+        eff = effort if effort in ALLOWED_EFFORTS else "low"
+
+        if prov == "chatgpt":
+            exe = find_cli_executable("codex")
+            if not exe:
+                raise AIProviderError(
+                    "You're not signed in to ChatGPT yet. Click 'Sign in with OpenAI' to connect your OpenAI account.",
+                    kind="auth", auth_required=True,
+                )
+            cwd_str = str(cwd) if (cwd and Path(cwd).is_dir()) else ""
+            key = (model or "", eff, cwd_str, str(chat_session_id or ""))
+            with self._lock:
+                tid = self._codex_threads.get(key, "")
+            cmd, _ = build_cli_invocation("chatgpt", exe, model=model, prompt_text=prompt_text, effort=eff, thread_id=tid)
+            parser_state = {"streamed": False, "last_full": "", "model": model or "Account Default", "thread_id": tid}
+            full_text = _run_oneshot_cli("chatgpt", cmd, True, prompt_text, cwd_str or None, timeout, on_delta, parser_state)
+            new_tid = parser_state.get("thread_id") or tid
+            with self._lock:
+                if new_tid:
+                    self._codex_threads[key] = new_tid
+                self._warm_ready["chatgpt"] = time.time()
+            if meta_out is not None:
+                meta_out["model"] = parser_state.get("model") or model or "Subscription"
+                meta_out["authMode"] = "subscription"
+                meta_out["warmSession"] = bool(tid)
+            return full_text
+
+        with self._lock:
+            self._ensure_persistent_locked(prov, model=model, effort=eff, cwd=cwd, chat_session_id=chat_session_id, timeout=25)
+            proc = self._procs.get(prov)
             assert proc is not None and proc.stdin is not None and proc.stdout is not None
 
-            payload_line = json.dumps({"event": "user", "message": {"content": prompt_text}}) + "\n"
+            if prov == "gemini":
+                payload_line = json.dumps({"event": "user", "message": {"content": prompt_text}}) + "\n"
+            else:  # claude stream-json input envelope
+                payload_line = json.dumps({"type": "user", "message": {"role": "user", "content": prompt_text}}) + "\n"
+
             try:
                 proc.stdin.write(payload_line)
                 proc.stdin.flush()
             except OSError as exc:
-                self._close_locked()
-                raise AIProviderError("Gemini session reset unexpectedly ({}). Please resend.".format(exc), kind="cli_error")
+                self._close_provider_locked(prov)
+                raise AIProviderError("{} session reset unexpectedly ({}). Please resend.".format(spec["displayName"], exc), kind="cli_error")
 
-            parser_state = {"streamed": False, "last_full": "", "model": self._active_model or model or "Account Default"}
+            parser_state = {"streamed": False, "last_full": "", "model": self._models.get(prov) or model or "Account Default"}
             buf = []
             start_ts = time.time()
             got_result = False
@@ -1612,68 +1894,60 @@ class PersistentAgySession:
             try:
                 while True:
                     if (time.time() - start_ts) > timeout:
-                        self._close_locked()
-                        raise AIProviderError("Gemini timed out after {}s.".format(timeout), kind="timeout")
+                        self._close_provider_locked(prov)
+                        raise AIProviderError("{} timed out after {}s.".format(spec["displayName"], timeout), kind="timeout")
                     raw_line = proc.stdout.readline()
                     if not raw_line:
                         break
                     line_s = raw_line.strip()
                     if not line_s:
                         continue
-                    delta = parse_cli_stream_line("gemini", raw_line, parser_state)
+                    delta = parse_cli_stream_line(prov, raw_line, parser_state)
                     if delta:
                         buf.append(delta)
                         if on_delta:
                             on_delta(delta)
                     try:
                         obj = json.loads(line_s)
-                        if isinstance(obj, dict) and obj.get("event") == "result":
+                        if isinstance(obj, dict) and (obj.get("event") == "result" or obj.get("type") == "result"):
                             got_result = True
                             break
                     except Exception:
                         pass
             except AIProviderError:
-                self._close_locked()
+                self._close_provider_locked(prov)
                 raise
             except Exception:
-                self._close_locked()
+                self._close_provider_locked(prov)
                 raise
 
             full_text = "".join(buf).strip()
             if not got_result and not full_text:
-                err_txt = sanitize_diagnostic_text(" ".join(self._stderr_tail[-5:]) or "Session closed unexpectedly", 320)
-                self._close_locked()
+                err_txt = sanitize_diagnostic_text(" ".join((self._stderrs.get(prov) or [])[-5:]) or "Session closed unexpectedly", 320)
+                self._close_provider_locked(prov)
                 needs_auth = bool(AUTH_ERROR_PATTERN.search(err_txt))
-                raise AIProviderError("Gemini error: {}".format(err_txt), kind="auth" if needs_auth else "cli_error", auth_required=needs_auth)
+                raise AIProviderError(
+                    "{} error: {}".format(spec["displayName"], err_txt),
+                    kind="auth" if needs_auth else "cli_error",
+                    auth_required=needs_auth,
+                )
 
-            self._turn_count += 1
+            self._turns[prov] = self._turns.get(prov, 0) + 1
+            self._warm_ready[prov] = time.time()
             if meta_out is not None:
-                meta_out["model"] = parser_state.get("model") or self._active_model or model or "Account Default"
+                meta_out["model"] = parser_state.get("model") or self._models.get(prov) or model or "Account Default"
                 meta_out["authMode"] = "subscription"
                 meta_out["warmSession"] = True
             return full_text
 
 
-def stream_cli_provider(provider, model, messages, system_prompt, on_delta, cwd=None, timeout=150, meta_out=None, effort="low"):
-    """Invoke a subscription-backed vendor connector and stream NDJSON deltas in real time."""
-    spec = CLI_SPECS.get(provider)
-    if not spec:
-        raise ValueError("Unsupported connector provider: {}".format(provider))
-    exe = find_cli_executable(spec["binary"])
-    if not exe:
-        raise AIProviderError(
-            "You're not signed in to {} yet. Click '{}' to connect your {}.".format(
-                spec["displayName"], spec["buttonLabel"], spec["accountLabel"]
-            ),
-            kind="auth", auth_required=True,
-        )
+# Backwards-compatible alias
+PersistentAgySession = WarmSessionManager
 
-    prompt_payload = _format_cli_prompt(messages, system_prompt)
-    cmd, uses_stdin = build_cli_invocation(provider, exe, model=model, prompt_text=prompt_payload, effort=effort)
-    is_win = platform.system() == "Windows"
+
+def _run_oneshot_cli(provider, cmd, uses_stdin, prompt_payload, run_cwd, timeout, on_delta, parser_state):
+    spec = CLI_SPECS[provider]
     sub_kwargs = hidden_subprocess_kwargs()
-    run_cwd = str(cwd) if cwd and Path(cwd).is_dir() else None
-
     proc = subprocess.Popen(
         cmd,
         stdin=subprocess.PIPE if uses_stdin else subprocess.DEVNULL,
@@ -1684,15 +1958,12 @@ def stream_cli_provider(provider, model, messages, system_prompt, on_delta, cwd=
         errors="replace",
         **sub_kwargs,
     )
-
     if uses_stdin and proc.stdin:
         try:
             proc.stdin.write(prompt_payload)
             proc.stdin.close()
         except OSError:
             pass
-
-    parser_state = {"streamed": False, "last_full": "", "model": model or "Account Default"}
     buf = []
     start_ts = time.time()
     try:
@@ -1720,7 +1991,6 @@ def stream_cli_provider(provider, model, messages, system_prompt, on_delta, cwd=
         except Exception:
             pass
         raise
-
     full_text = "".join(buf).strip()
     if rc != 0 and not full_text:
         clean_err = sanitize_diagnostic_text((stderr_txt or "Exited with code {}".format(rc)).strip(), 380)
@@ -1733,7 +2003,28 @@ def stream_cli_provider(provider, model, messages, system_prompt, on_delta, cwd=
                 kind="auth", auth_required=True,
             )
         raise AIProviderError("{} error: {}".format(spec["displayName"], clean_err), kind="cli_error")
+    return full_text
 
+
+def stream_cli_provider(provider, model, messages, system_prompt, on_delta, cwd=None, timeout=150, meta_out=None, effort="low"):
+    """Invoke a subscription-backed vendor connector and stream NDJSON deltas in real time."""
+    spec = CLI_SPECS.get(provider)
+    if not spec:
+        raise ValueError("Unsupported connector provider: {}".format(provider))
+    exe = find_cli_executable(spec["binary"])
+    if not exe:
+        raise AIProviderError(
+            "You're not signed in to {} yet. Click '{}' to connect your {}.".format(
+                spec["displayName"], spec["buttonLabel"], spec["accountLabel"]
+            ),
+            kind="auth", auth_required=True,
+        )
+
+    prompt_payload = _format_cli_prompt(messages, system_prompt)
+    cmd, uses_stdin = build_cli_invocation(provider, exe, model=model, prompt_text=prompt_payload, effort=effort)
+    run_cwd = str(cwd) if cwd and Path(cwd).is_dir() else None
+    parser_state = {"streamed": False, "last_full": "", "model": model or "Account Default"}
+    full_text = _run_oneshot_cli(provider, cmd, uses_stdin, prompt_payload, run_cwd, timeout, on_delta, parser_state)
     if meta_out is not None:
         meta_out["model"] = parser_state.get("model") or model or "Subscription"
         meta_out["authMode"] = "subscription"
@@ -1835,7 +2126,7 @@ def _call_gemini_api(api_key, model, messages, system_prompt, fast_mode, timeout
             raise _format_http_error("Gemini API", he)
 
 
-def _call_claude_api(api_key, base_url, model, messages, system_prompt, timeout, on_delta=None, meta_out=None):
+def _call_claude_api(api_key, base_url, model, messages, system_prompt, timeout, on_delta=None, meta_out=None, effort="low"):
     if not api_key:
         raise AIProviderError(
             "Anthropic API key is not set — sign in with your Claude Account (Subscription) or paste an API key.",
@@ -1843,54 +2134,73 @@ def _call_claude_api(api_key, base_url, model, messages, system_prompt, timeout,
         )
     mdl = _clean_model_value(model) or "claude-sonnet-4-20250514"
     url = (base_url or "https://api.anthropic.com") + "/v1/messages"
-    payload = {
-        "model": mdl,
-        "max_tokens": 8192,
-        "system": system_prompt,
-        "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
-    }
-    if on_delta:
-        payload["stream"] = True
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "x-api-key": api_key, "anthropic-version": "2023-06-01"},
-        method="POST",
-    )
-    for attempt in range(2):
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                if on_delta:
-                    buf = []
-                    for raw_line in resp:
-                        line = raw_line.decode("utf-8", errors="replace").strip()
-                        if not line.startswith("data:"):
-                            continue
-                        try:
-                            obj = json.loads(line[5:].strip())
-                            if obj.get("type") == "content_block_delta":
-                                txt = obj.get("delta", {}).get("text") or ""
+    eff = effort if effort in ALLOWED_EFFORTS else "low"
+    thinking_budgets = {"high": 2048, "xhigh": 4096, "max": 6144}
+    use_thinking = (eff in thinking_budgets) and ("haiku" not in mdl.lower())
+
+    def _run_once(include_thinking):
+        payload = {
+            "model": mdl,
+            "max_tokens": 8192,
+            "system": system_prompt,
+            "messages": [{"role": m["role"], "content": m["content"]} for m in messages],
+        }
+        if include_thinking and use_thinking:
+            payload["thinking"] = {"type": "enabled", "budget_tokens": thinking_budgets[eff]}
+        if on_delta:
+            payload["stream"] = True
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "x-api-key": api_key, "anthropic-version": "2023-06-01"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if on_delta:
+                buf = []
+                for raw_line in resp:
+                    line = raw_line.decode("utf-8", errors="replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    try:
+                        obj = json.loads(line[5:].strip())
+                        if obj.get("type") == "content_block_delta":
+                            delta_obj = obj.get("delta") or {}
+                            if delta_obj.get("type") == "text_delta" or "text" in delta_obj:
+                                txt = delta_obj.get("text") or ""
                                 if txt:
                                     buf.append(txt)
                                     on_delta(txt)
-                        except Exception:
-                            pass
-                    out = "".join(buf).strip()
-                else:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    out = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+                    except Exception:
+                        pass
+                return "".join(buf).strip()
+            data = json.loads(resp.read().decode("utf-8"))
+            return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+
+    for attempt in range(2):
+        try:
+            out = _run_once(include_thinking=True)
             if meta_out is not None:
                 meta_out["model"] = mdl
                 meta_out["authMode"] = "apikey"
             return out
         except urllib.error.HTTPError as he:
+            if he.code == 400 and use_thinking:
+                try:
+                    out = _run_once(include_thinking=False)
+                    if meta_out is not None:
+                        meta_out["model"] = mdl
+                        meta_out["authMode"] = "apikey"
+                    return out
+                except urllib.error.HTTPError as he2:
+                    raise _format_http_error("Claude API", he2)
             if he.code in (503, 529) and attempt == 0:
                 time.sleep(0.75)
                 continue
             raise _format_http_error("Claude API", he)
 
 
-def _call_openai_api(api_key, base_url, model, messages, system_prompt, timeout, on_delta=None, meta_out=None):
+def _call_openai_api(api_key, base_url, model, messages, system_prompt, timeout, on_delta=None, meta_out=None, effort="low"):
     if not api_key:
         raise AIProviderError(
             "OpenAI API key is not set — sign in with your ChatGPT Account (Subscription) or paste an API key.",
@@ -1898,48 +2208,65 @@ def _call_openai_api(api_key, base_url, model, messages, system_prompt, timeout,
         )
     mdl = _clean_model_value(model) or "gpt-4.1"
     url = (base_url or "https://api.openai.com/v1") + "/chat/completions"
-    payload = {
-        "model": mdl,
-        "temperature": 0.25,
-        "messages": [{"role": "system", "content": system_prompt}] + messages,
-    }
-    if on_delta:
-        payload["stream"] = True
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "Authorization": "Bearer " + api_key},
-        method="POST",
-    )
+    eff = effort if effort in ALLOWED_EFFORTS else "low"
+    is_reasoning = mdl.lower().startswith(("o1", "o3", "o4", "gpt-5"))
+
+    def _run_once(include_effort):
+        payload = {
+            "model": mdl,
+            "messages": [{"role": "system", "content": system_prompt}] + messages,
+        }
+        if not is_reasoning:
+            payload["temperature"] = 0.25
+        elif include_effort:
+            payload["reasoning_effort"] = "high" if eff in ("xhigh", "max") else eff
+        if on_delta:
+            payload["stream"] = True
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json", "Authorization": "Bearer " + api_key},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            if on_delta:
+                buf = []
+                for raw_line in resp:
+                    line = raw_line.decode("utf-8", errors="replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if not data_str or data_str == "[DONE]":
+                        continue
+                    try:
+                        txt = (json.loads(data_str).get("choices") or [{}])[0].get("delta", {}).get("content") or ""
+                        if txt:
+                            buf.append(txt)
+                            on_delta(txt)
+                    except Exception:
+                        pass
+                return "".join(buf).strip()
+            data = json.loads(resp.read().decode("utf-8"))
+            choices = data.get("choices") or []
+            return (choices[0].get("message", {}).get("content") or "").strip() if choices else ""
+
     for attempt in range(2):
         try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                if on_delta:
-                    buf = []
-                    for raw_line in resp:
-                        line = raw_line.decode("utf-8", errors="replace").strip()
-                        if not line.startswith("data:"):
-                            continue
-                        data_str = line[5:].strip()
-                        if not data_str or data_str == "[DONE]":
-                            continue
-                        try:
-                            txt = (json.loads(data_str).get("choices") or [{}])[0].get("delta", {}).get("content") or ""
-                            if txt:
-                                buf.append(txt)
-                                on_delta(txt)
-                        except Exception:
-                            pass
-                    out = "".join(buf).strip()
-                else:
-                    data = json.loads(resp.read().decode("utf-8"))
-                    choices = data.get("choices") or []
-                    out = (choices[0].get("message", {}).get("content") or "").strip() if choices else ""
+            out = _run_once(include_effort=True)
             if meta_out is not None:
                 meta_out["model"] = mdl
                 meta_out["authMode"] = "apikey"
             return out
         except urllib.error.HTTPError as he:
+            if he.code == 400 and is_reasoning:
+                try:
+                    out = _run_once(include_effort=False)
+                    if meta_out is not None:
+                        meta_out["model"] = mdl
+                        meta_out["authMode"] = "apikey"
+                    return out
+                except urllib.error.HTTPError as he2:
+                    raise _format_http_error("OpenAI API", he2)
             if he.code == 503 and attempt == 0:
                 time.sleep(0.75)
                 continue
@@ -2011,9 +2338,9 @@ def _dispatch_llm(cfg, messages, system_prompt, on_delta=None, provider_override
     if provider == "gemini":
         return _call_gemini_api(api_key, model, messages, system_prompt, fast_mode, timeout, on_delta=on_delta, meta_out=meta_out, effort=effort)
     if provider == "claude":
-        return _call_claude_api(api_key, base_url, model, messages, system_prompt, timeout, on_delta=on_delta, meta_out=meta_out)
+        return _call_claude_api(api_key, base_url, model, messages, system_prompt, timeout, on_delta=on_delta, meta_out=meta_out, effort=effort)
     if provider == "chatgpt":
-        return _call_openai_api(api_key, base_url, model, messages, system_prompt, timeout, on_delta=on_delta, meta_out=meta_out)
+        return _call_openai_api(api_key, base_url, model, messages, system_prompt, timeout, on_delta=on_delta, meta_out=meta_out, effort=effort)
     raise ValueError("Unsupported provider configuration: {}".format(provider))
 
 
