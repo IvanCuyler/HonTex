@@ -1,0 +1,36 @@
+name: Crash Report
+description: Report an unexpected HonTex crash or runtime bug
+labels: ["bug", "crash-report"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: HonTex Version
+      placeholder: "e.g. 1.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened?
+      description: Briefly describe what you were doing when the issue occurred.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostic Output / Stack Trace
+      description: Paste any sanitized diagnostic output (never paste API keys!).
+      render: text

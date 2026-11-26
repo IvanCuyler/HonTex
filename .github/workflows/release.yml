@@ -1,0 +1,68 @@
+name: Release HonTex
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Read HonTex version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = python -c "import sys; sys.path.insert(0, 'app'); import version; print(version.VERSION)"
+          echo "version=$v" >> $env:GITHUB_OUTPUT
+
+      - name: Run security & regression test suite
+        run: python -m unittest discover -s tests -v
+
+      - name: Build Native Windows WebView2 Desktop Shell (HonTex.exe)
+        shell: pwsh
+        run: |
+          dotnet publish native/HonTex.Windows/HonTex.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o build/staging/native
+
+      - name: Build cross-platform update zip, macOS.app, Linux tarball & latest.json
+        run: python build/build_release.py
+
+      - name: Download Python 3.12 Embeddable Runtime for self-contained Windows Installer
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path build/staging/python | Out-Null
+          Set-Content -Path build/staging/.installed -Value "1"
+          $pyZip = "build/staging/python-embed.zip"
+          Invoke-WebRequest -Uri "https://www.python.org/ftp/python/3.12.7/python-3.12.7-embed-amd64.zip" -OutFile $pyZip
+          Expand-Archive -Path $pyZip -DestinationPath build/staging/python -Force
+          Remove-Item $pyZip
+
+      - name: Compile 1-Click Windows Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=${{ steps.ver.outputs.version }} build\installer.iss
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            dist/HonTex-Setup-v*-Windows.exe
+            dist/HonTex-v*-macOS.zip
+            dist/HonTex-v*-Linux.tar.gz
+            dist/hontex-app-v*.zip
+            dist/latest.json

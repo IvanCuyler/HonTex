@@ -1,0 +1,33 @@
+name: Install Failure
+description: Report an installation or LaTeX engine setup failure
+labels: ["bug", "install-failure"]
+body:
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Where did setup fail?
+      options:
+        - Installer (.exe / install.sh)
+        - In-App LaTeX Engine Setup (TinyTeX)
+        - In-App Self-Update
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Error Details
+      render: text
+    validations:
+      required: true

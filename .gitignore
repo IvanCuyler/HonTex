@@ -1,0 +1,36 @@
+# Local user secrets & API keys (NEVER commit!)
+local_ai_config.json
+local_gdrive_config.json
+*.key
+.env
+.env.*
+
+# Machine-specific config, live co-editing state, crash logs & personal projects
+config.json
+.hontex_state.json
+.hontex_request.json
+projects/
+crash_reports/
+.hontex_build/
+.hontex_snapshots/
+_app_backup/
+.installed
+
+# Portable local TeX distribution (~200+ MB — auto-installed in-app)
+tinytex/
+
+# Build outputs, native binaries, staging, shortcuts & generated archives
+bin/
+dist/
+build/staging/
+native/**/bin/
+native/**/obj/
+*.lnk
+HonTex-Share.zip
+
+# Python & OS artifacts
+__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
+desktop.ini
