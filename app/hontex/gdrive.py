@@ -1,4 +1,4 @@
-"""Hardened Google Drive PKCE OAuth2 + state CSRF connector and local cloud-folder sync."""
+"""Google Drive OAuth2 (PKCE) connector and local folder mirroring."""
 
 import base64
 import hashlib

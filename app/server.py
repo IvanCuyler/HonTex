@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""
-HonTex — Zero-Limit Local LaTeX Studio (CLI Entrypoint)
-Pure Python 3.7+ standard library backend: zero pip/npm runtime dependencies.
-All core subsystems live cleanly inside app/hontex/*.py.
-"""
+"""HonTex local HTTP/SSE server entrypoint (Python 3.8+ standard library)."""
 
 import argparse
 import json
@@ -98,7 +94,7 @@ def is_server_already_running(host, port):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="HonTex — Zero-Limit Local LaTeX Studio")
+    parser = argparse.ArgumentParser(description="HonTex local LaTeX editor")
     parser.add_argument("--port", type=int, default=0, help="Port to listen on")
     parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
     parser.add_argument("--open", action="store_true", help="Open in default browser")

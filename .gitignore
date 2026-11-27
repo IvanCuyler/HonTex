@@ -26,7 +26,7 @@ build/staging/
 native/**/bin/
 native/**/obj/
 *.lnk
-HonTex-Share.zip
+*.zip
 
 # Python & OS artifacts
 __pycache__/

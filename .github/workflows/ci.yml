@@ -23,28 +23,27 @@ jobs:
         with:
           node-version: "22"
 
-      - name: Python syntax & import check
+      - name: Check Python syntax
         shell: python
         run: |
           import py_compile, pathlib
           files = (
-              [pathlib.Path(p) for p in ["app/server.py", "app/version.py", "app/install_tinytex.py", "build/build_release.py", "package_for_friend.py"]]
+              [pathlib.Path(p) for p in ["app/server.py", "app/version.py", "app/install_tinytex.py", "build/build_release.py"]]
               + sorted(pathlib.Path("app/hontex").glob("*.py"))
               + sorted(pathlib.Path("tests").glob("*.py"))
           )
           for fp in files:
               py_compile.compile(str(fp), doraise=True)
-          print(f"Compiled {len(files)} Python modules cleanly.")
+          print(f"Compiled {len(files)} Python modules.")
 
-      - name: Frontend ES modules syntax check
+      - name: Check frontend JS syntax
         shell: bash
         run: |
           for f in app/web/js/*.js; do
             node --input-type=module --check < "$f"
           done
-          echo "All frontend ES modules passed syntax check."
 
-      - name: Secret & personal-config hygiene check
+      - name: Check repo hygiene
         shell: python
         run: |
           from pathlib import Path
@@ -52,12 +51,11 @@ jobs:
           forbidden = ["local_ai_config.json", "local_gdrive_config.json", "config.json", ".hontex_state.json"]
           found = [f for f in forbidden if Path(f).exists()]
           if found:
-            print("ERROR: Personal/secret files committed:", found)
+            print("ERROR: Local/secret files committed:", found)
             sys.exit(1)
-          print("Hygiene check passed.")
 
-      - name: Security & regression test suite
+      - name: Run tests
         run: python -m unittest discover -s tests -v
 
-      - name: Dry-run cross-platform release bundle build
+      - name: Build release bundles (dry run)
         run: python build/build_release.py

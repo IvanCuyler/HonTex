@@ -1710,7 +1710,7 @@ select option, select optgroup {
   flex-shrink: 0;
 }
 
-/* Claude-Inspired Unified Composer & Floating Popover Menus */
+/* AI Composer & Popover Menus */
 .ai-composer {
   border-top: 1px solid var(--border-subtle);
   padding: 10px 12px 12px;
@@ -2086,7 +2086,7 @@ select option, select optgroup {
 .diff-del { display: block; background: rgba(255, 69, 58, 0.16); color: var(--red); }
 .diff-hunk { display: block; color: var(--blue); font-weight: 600; }
 
-/* Floating Apple Toast */
+/* Toast */
 .toast {
   position: fixed;
   bottom: 36px;

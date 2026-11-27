@@ -30,18 +30,18 @@ jobs:
           $v = python -c "import sys; sys.path.insert(0, 'app'); import version; print(version.VERSION)"
           echo "version=$v" >> $env:GITHUB_OUTPUT
 
-      - name: Run security & regression test suite
+      - name: Run tests
         run: python -m unittest discover -s tests -v
 
-      - name: Build Native Windows WebView2 Desktop Shell (HonTex.exe)
+      - name: Build Windows WebView2 wrapper
         shell: pwsh
         run: |
           dotnet publish native/HonTex.Windows/HonTex.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o build/staging/native
 
-      - name: Build cross-platform update zip, macOS.app, Linux tarball & latest.json
+      - name: Build release archives and update manifest
         run: python build/build_release.py
 
-      - name: Download Python 3.12 Embeddable Runtime for self-contained Windows Installer
+      - name: Bundle embedded Python 3.12 runtime
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path build/staging/python | Out-Null
@@ -51,7 +51,7 @@ jobs:
           Expand-Archive -Path $pyZip -DestinationPath build/staging/python -Force
           Remove-Item $pyZip
 
-      - name: Compile 1-Click Windows Installer (Inno Setup)
+      - name: Build Windows installer (Inno Setup)
         shell: pwsh
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=${{ steps.ver.outputs.version }} build\installer.iss

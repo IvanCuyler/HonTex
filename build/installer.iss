@@ -1,6 +1,6 @@
-; HonTex Windows 1-Click Per-User Installer (Inno Setup 6)
-; Zero admin privileges required. Bundles embedded Python 3.12 + HonTex app.
-; User data (config, API keys, projects, TinyTeX) lives safely in %LOCALAPPDATA%\HonTex.
+; HonTex Windows Per-User Installer (Inno Setup 6)
+; Bundles embedded Python 3.12 + HonTex app.
+; User data (config, keys, projects, TinyTeX) is stored in %LOCALAPPDATA%\HonTex.
 
 #ifndef AppVersion
   #define AppVersion "1.0.3"
@@ -41,8 +41,8 @@ Source: "staging\python\*"; DestDir: "{app}\python"; Flags: ignoreversion recurs
 Source: "staging\.installed"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\HonTex"; Filename: "{app}\bin\HonTex.exe"; WorkingDir: "{app}"; IconFilename: "{app}\bin\HonTex.exe"; Comment: "HonTex — Zero-Limit Local LaTeX Studio"
-Name: "{autodesktop}\HonTex"; Filename: "{app}\bin\HonTex.exe"; WorkingDir: "{app}"; IconFilename: "{app}\bin\HonTex.exe"; Comment: "HonTex — Zero-Limit Local LaTeX Studio"; Tasks: desktopicon
+Name: "{autoprograms}\HonTex"; Filename: "{app}\bin\HonTex.exe"; WorkingDir: "{app}"; IconFilename: "{app}\bin\HonTex.exe"; Comment: "HonTex Local LaTeX Editor"
+Name: "{autodesktop}\HonTex"; Filename: "{app}\bin\HonTex.exe"; WorkingDir: "{app}"; IconFilename: "{app}\bin\HonTex.exe"; Comment: "HonTex Local LaTeX Editor"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\bin\HonTex.exe"; WorkingDir: "{app}"; Description: "Launch HonTex"; Flags: nowait postinstall skipifsilent

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# HonTex 1-Command Installer for macOS & Linux
+# HonTex installer for macOS and Linux
 # Usage: curl -fsSL https://raw.githubusercontent.com/IvanCuyler/HonTex/main/install.sh | bash
 set -euo pipefail
 

@@ -507,7 +507,7 @@
           </div>
         </div>
 
-        <!-- Google Drive Cloud Direct API Tab (Sleek Apple-Esque 1-Click Sign-In) -->
+        <!-- Google Drive Tab -->
         <div id="sttab-gdrive" style="display:none;flex-direction:column;gap:14px;">
           <div id="gdrive-status-box" class="ai-connect-card">
             <div class="ai-connect-head">
@@ -547,7 +547,7 @@
           <details id="gdrive-dev-details" style="font-size:12px;color:var(--text-muted);">
             <summary style="cursor:pointer;color:var(--text-dim);">App developer setup (one-time Google Client ID)</summary>
             <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--bg);">
-              <div>To enable 1-click <strong>Sign in with Google</strong> for all HonTex users, register a free Desktop OAuth Client in <a class="ai-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console &#8599;</a> (Drive API enabled, redirect URI <code>http://127.0.0.1:8787/api/gdrive/callback</code>) and paste its Client ID below or in <code>app/version.py</code>.</div>
+              <div>To enable <strong>Sign in with Google</strong>, create a Desktop OAuth Client in <a class="ai-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console &#8599;</a> (Drive API enabled, redirect URI <code>http://127.0.0.1:8787/api/gdrive/callback</code>) and paste its Client ID below or in <code>app/version.py</code>.</div>
               <div class="field">
                 <label for="gdrive-client-id">Google Desktop Client ID (PKCE &mdash; no secret needed)</label>
                 <input id="gdrive-client-id" type="text" placeholder="xxxx.apps.googleusercontent.com" />
@@ -693,7 +693,7 @@
           Welcome to <strong>HonTex</strong>! No local LaTeX compiler was detected on this PC yet.
         </div>
         <div style="font-size:12.5px;color:var(--text-muted);line-height:1.5;">
-          Click once below to automatically download and install portable <strong>TinyTeX</strong> (~120 MB, zero admin rights, works offline forever).
+          Download and install portable <strong>TinyTeX</strong> (~120 MB, per-user, works offline).
         </div>
         <div class="progress-track"><div id="tex-setup-bar" class="progress-fill"></div></div>
         <div id="tex-setup-stage" style="font-size:12px;color:var(--text-muted);">Ready to install.</div>

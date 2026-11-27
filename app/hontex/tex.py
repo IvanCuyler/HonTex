@@ -1,4 +1,4 @@
-"""LaTeX toolchain discovery, hardened compiler, log parser, SyncTeX & Ghostscript renderer."""
+"""LaTeX toolchain discovery, compiler runner, log parser, SyncTeX, and PDF page renderer."""
 
 import gzip
 import json
@@ -384,7 +384,7 @@ def render_pdf_pages(tools, tex_bin_dirs, pdf_path, pages_dir):
 
 
 def build_tex_command(exe, build_dir, main_file):
-    """Build hardened TeX CLI arguments with -no-shell-escape to block arbitrary shell execution."""
+    """Build TeX CLI arguments with -no-shell-escape."""
     safe_main = validate_tex_main_file(main_file)
     return [
         exe,

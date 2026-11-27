@@ -1,51 +1,78 @@
-# HonTex — Zero-Limit Local LaTeX Studio
+# HonTex
 
-An Apple-inspired, cross-platform local Overleaf alternative with **unlimited local compilation**, **selectable Crisp PDF preview + `Ctrl + Scroll` zoom + `Ctrl + Drag` hand pan**, **SyncTeX**, **customizable themes (Vice City, Emerald, Violet, Ocean, Warm Copper)**, **Google Drive sync**, **fast streaming native AI co-editing**, and **1-click in-app updates**.
+A local LaTeX editor and compiler for Windows, macOS, and Linux. Built as a lightweight, offline-first alternative to Overleaf without compile timeouts or cloud lock-in.
 
-## 1-Click Install (Windows, macOS & Linux)
-- **Windows:** Download and run **`HonTex-Setup-v1.0.3-Windows.exe`** from [GitHub Releases](https://github.com/IvanCuyler/HonTex/releases/latest) — zero Python, zero Git, zero admin rights required. Creates the **`HonTex`** shortcut and launches automatically.
-- **macOS & Linux:**
+The core application has no third-party runtime dependencies: the backend uses the Python 3 standard library and the frontend is vanilla HTML, CSS, and ES modules, wrapped in a native WebView2 shell on Windows.
+
+## Install
+
+- **Windows:** Download `HonTex-Setup-v1.0.3-Windows.exe` from [Releases](https://github.com/IvanCuyler/HonTex/releases/latest). Bundles an embedded Python 3.12 runtime and installs per-user without admin rights.
+- **macOS / Linux:**
   ```bash
   curl -fsSL https://raw.githubusercontent.com/IvanCuyler/HonTex/main/install.sh | bash
   ```
-- **First-Run LaTeX Setup:** If TeX isn't already installed on your machine, HonTex prompts you **in-app** to install portable **TinyTeX** in one click with a live progress bar — no scripts or terminal needed.
 
-## Seamless In-App Updates
-HonTex checks GitHub Releases automatically and shows a subtle **`Update vX.Y.Z`** pill in the top bar whenever a hotfix or release ships. Click **Install & Restart** — HonTex verifies the SHA-256 checksum, updates atomically with rollback protection, and leaves your projects, accounts, settings, and TinyTeX untouched.
+If `pdflatex` is not already installed, HonTex offers to download a portable TinyTeX distribution from inside the app on first launch.
 
-## Fast Streaming Native AI Co-Editor (`Ctrl+Shift+A`)
-- **1-Click Personal Accounts:** Sign in directly with your **Google Gemini**, **Anthropic Claude**, or **OpenAI ChatGPT** account (plus optional **Local Ollama** or BYO API keys), managed and testable from **Settings → Accounts**.
-- **Correlated Model, Effort & Mode Controls:** Pick your model family, matching reasoning effort (`Low` / `Medium` / `High` / `XHigh`), and application mode (**Edit**, **Auto-Apply**, or **Ask**) from a clean inline composer.
-- **Warm Sessions & Incremental Context:** Pre-warms persistent background sessions on drawer open and sends only changed `.tex` diffs on follow-up turns for fast, token-efficient replies.
-- **Safe 1-Click Edits:** Review resizable colored inline/modal diffs and click **Apply & Recompile** (or use **Auto-Apply**), with automatic pre-edit backup snapshots and 1-click **Undo**.
+## Running from source
 
-## Themes, Google Drive & Crash Reporting
-- **Settings → Appearance & Theme:** Switch between **Slate Blue**, **Midnight**, and **Light** surfaces, and pick **Vice City**, **Emerald**, **Violet**, **Ocean Blue**, or **Warm Copper** accents.
-- **Storage & Google Drive:** Save locally for instant compiles, mirror to **Google Drive for Desktop / OneDrive**, or connect via **Sign in with Google**.
-- **Sanitized Crash & Install Reports:** Unexpected crashes or install failures automatically generate scrubbed diagnostics (zero API keys or private `.tex` content) with 1-click **Send Report to GitHub**.
-
-## Running From Source (Developers)
 ```bash
 git clone https://github.com/IvanCuyler/HonTex.git
 cd HonTex
 python3 app/server.py --app-window
 ```
-Zero `pip install` and zero `npm install` — pure Python 3.7+ standard library backend + vanilla HTML/CSS/JS frontend.
 
-## Key Shortcuts
-| Shortcut / Gesture | Action |
+Requires Python 3.8+ (standard library only).
+
+## Overview
+
+- **Local compilation:** Runs `pdflatex`, `xelatex`, or `lualatex` directly on disk (`-no-shell-escape`), with BibTeX support, log parsing for line-level errors/warnings, and `tlmgr` package installation.
+- **PDF preview and SyncTeX:** 200 DPI rendered pages with selectable text overlay, zoom/pan, 2-up layout, native PDF fallback, and forward/reverse SyncTeX navigation between editor and preview.
+- **Project management:** Multi-file project tree, live disk watcher (SSE) for external edits, automatic pre-edit snapshots with unified diffs and rollback, and optional local folder mirror or Google Drive sync (OAuth2 + PKCE).
+- **AI assistant (optional):** Side drawer supporting Google Gemini, Anthropic Claude, OpenAI ChatGPT, and local Ollama via personal accounts (in-app sign-in with explicit install confirmation) or API keys. Streams responses, sends incremental `.tex` diffs for context, and previews edits as diffs before applying.
+- **Updates and diagnostics:** Checks GitHub Releases for updates with SHA-256 verification and rollback, and scrubs tokens and local paths from diagnostic reports.
+
+## Repository layout
+
+```text
+app/
+  server.py           Local HTTP/SSE server entrypoint
+  hontex/             Backend modules (TeX runner, file watcher, snapshots, AI, Drive, PTY auth)
+  web/                Vanilla HTML, CSS, and ES-module frontend
+native/
+  HonTex.Windows/     .NET 8 WebView2 desktop wrapper for Windows
+build/                Inno Setup installer script and release packager
+scripts/              Optional local launch and setup scripts
+tests/                Unit, security, and localhost HTTP API tests
+```
+
+## Testing
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+Syntax checks for backend and frontend modules:
+
+```bash
+python3 -m compileall -q app build tests
+for f in app/web/js/*.js; do node --input-type=module --check < "$f"; done
+```
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
 | :--- | :--- |
-| `Ctrl + Scroll` / Pinch | Smooth cursor-anchored PDF zoom (`40%`–`300%`) |
-| Click & Drag on PDF | Highlight & copy text directly in Crisp view |
-| `Ctrl + Drag` (or Hand tool) | Pan around the zoomed PDF with hand cursor |
-| `Ctrl + 0` | Reset PDF zoom to Fit Width |
-| Double-click PDF | Reverse SyncTeX jump to exact `.tex` line |
-| `Ctrl + S` / `Ctrl + Enter` | Save & Recompile |
-| `Ctrl + Shift + A` | Toggle native LLM Chat drawer (`Enter` to send) |
-| `Ctrl + F` / `Ctrl + H` | Find & Replace (live-jumps to first match) |
-| `Ctrl + Space` | LaTeX Autocomplete (including custom `\newcommand` macros) |
-| `Ctrl + B` / `Ctrl + I` / `Ctrl + /` | Bold / Italic / Toggle `%` comment |
-| `Ctrl + \` | Toggle file sidebar |
+| `Ctrl+S` / `Ctrl+Enter` | Save and compile |
+| `Ctrl+F` / `Ctrl+H` | Find and replace |
+| `Ctrl+Space` | LaTeX autocomplete |
+| `Ctrl+B` / `Ctrl+I` / `Ctrl+/` | Bold, italic, toggle comment |
+| `Ctrl+\` | Toggle sidebar |
+| `Ctrl+Shift+A` | Toggle AI drawer |
+| `Ctrl+Scroll` / `Ctrl+0` | Zoom PDF / reset to fit |
+| `Ctrl+Drag` | Pan zoomed PDF |
+| Double-click PDF | SyncTeX jump to source line |
 
 ## License
-MIT License — see [LICENSE](LICENSE). Fork and customize freely; direct pushes to `main` are maintainer-only.
+
+MIT. See [LICENSE](LICENSE).

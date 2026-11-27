@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Builds clean cross-platform release artifacts for HonTex:
-- dist/hontex-app-v<VERSION>.zip  (lightweight in-app self-update bundle for Windows/macOS/Linux)
-- dist/latest.json                (update manifest with SHA-256 checksum for the in-app updater)
-- dist/HonTex-v<VERSION>-macOS.zip (drag-to-Applications HonTex.app bundle)
-- dist/HonTex-v<VERSION>-Linux.tar.gz (1-click Linux bundle with .desktop launcher)
+Builds cross-platform release artifacts for HonTex:
+- dist/hontex-app-v<VERSION>.zip    (in-app update bundle)
+- dist/latest.json                  (update manifest with SHA-256 checksum)
+- dist/HonTex-v<VERSION>-macOS.zip  (macOS HonTex.app bundle)
+- dist/HonTex-v<VERSION>-Linux.tar.gz (Linux archive with .desktop entry)
 """
 
 import hashlib
@@ -102,7 +102,7 @@ exec python3 "$DIR/app/server.py" --app-window "$@"
     desktop = """[Desktop Entry]
 Type=Application
 Name=HonTex
-Comment=Zero-Limit Local LaTeX Studio
+Comment=Local LaTeX Editor
 Exec=sh -c '"$HOME/.local/share/HonTex/hontex"'
 Icon=hontex
 Terminal=false

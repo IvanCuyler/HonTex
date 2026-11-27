@@ -1,4 +1,4 @@
-"""Hardened HTTP/1.1 request handler with CSRF, Origin, CSP, Range PDF & SSE support."""
+"""HTTP/1.1 request handler with CSRF/Origin checks, Range PDF serving, and SSE."""
 
 import base64
 import hashlib

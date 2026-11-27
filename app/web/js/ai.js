@@ -1,9 +1,7 @@
 /**
- * Clean, Claude-Inspired AI Assistant Controller:
- * - Single-button "Sign in with <Account>" onboarding pinned at top when switching providers
- * - First-open background warmup loader (fetches live Antigravity models + pre-warms persistent session)
- * - Claude-style floating popover menus for Antigravity-accurate correlated Model, Effort, and Mode
- * - Live token streaming, incremental .tex diff context, surgical LaTeX diff apply & recompile
+ * AI Assistant Controller:
+ * Handles provider sign-in, background session warmup, model/effort/mode selectors,
+ * token streaming, and diff review/apply.
  */
 
 import {
@@ -49,7 +47,7 @@ const EFFORT_SUBTITLES = {
 };
 
 const APP_MODES = [
-  { key: "edit", label: "Edit", sub: "Propose surgical diffs for review" },
+  { key: "edit", label: "Edit", sub: "Propose diffs for review" },
   { key: "auto", label: "Auto-Apply", sub: "Apply edits & recompile automatically" },
   { key: "ask", label: "Ask", sub: "Chat & review without editing files" },
 ];

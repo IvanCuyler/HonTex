@@ -9,7 +9,7 @@
     <RootNamespace>HonTex</RootNamespace>
     <Product>HonTex</Product>
     <Company>Ivan Cuyler</Company>
-    <FileDescription>HonTex — Zero-Limit Local LaTeX Studio</FileDescription>
+    <FileDescription>HonTex Local LaTeX Editor</FileDescription>
     <Version>1.0.3</Version>
     <ApplicationIcon>..\..\app\assets\hontex.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>

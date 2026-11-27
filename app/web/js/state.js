@@ -338,7 +338,7 @@ export function showZoomHud(label) {
   zoomHudTimer = setTimeout(() => el.zoomHud.classList.remove("visible"), 1000);
 }
 
-/** Anti-CSRF-hardened JSON fetch wrapper. */
+/** JSON fetch wrapper with CSRF header. */
 export async function api(url, opts = {}) {
   const headers = {
     "X-HonTex-Requested-With": "1",

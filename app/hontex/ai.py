@@ -1348,7 +1348,7 @@ def fetch_live_gemini_models(api_key, force=False):
         return []
 
 
-# --- Token-Efficient Context Builder & Surgical Patcher ---
+# --- Context Builder & Diff Patcher ---
 
 def _extract_selection_window(cur_content, selection, radius_lines=25):
     """Return a focused ±radius_lines excerpt around selection to avoid sending huge full files."""
@@ -1494,7 +1494,7 @@ def apply_latex_proposal(cur_content, reply_text):
             ))
             clean_reply = re.sub(r"```latex-patch\s*\r?\n.*?```", "", reply_text, flags=re.DOTALL).strip()
             if not clean_reply:
-                clean_reply = "Prepared {} surgical LaTeX edit{} — review the diff below.".format(
+                clean_reply = "Prepared {} LaTeX edit{}. Review the diff below.".format(
                     applied_count, "" if applied_count == 1 else "s"
                 )
             return updated, diff_text, clean_reply
