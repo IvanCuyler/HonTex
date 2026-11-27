@@ -207,6 +207,20 @@ export async function loadAccountsUI() {
     const msgCls = prevMsg ? `account-test-msg visible ${prevMsg.kind}` : "account-test-msg";
     const msgTxt = prevMsg ? escapeHtml(prevMsg.text) : "";
     const activePill = isActiveInChat ? `<span class="account-pill active-chat">Active</span>` : "";
+    const pct = Math.max(0, Math.min(100, Number(st.connectPercent || 0)));
+    const isIndet = isConnecting && (!!st.connectIndeterminate || (!st.connectDownloading && pct <= 10));
+    const connectProgHtml = isConnecting
+      ? `<div class="ai-progress-wrap" data-acct-progress="${pid}">
+          <div class="ai-progress-row">
+            <span data-acct-stage="${pid}">${escapeHtml(st.connectStage || `Connecting to ${meta.name}...`)}</span>
+            <span data-acct-pct="${pid}" class="ai-progress-pct">${(!isIndet && pct > 0) ? `${pct}%` : ""}</span>
+          </div>
+          <div class="progress-track progress-track-sm">
+            <div data-acct-fill="${pid}" class="progress-fill${isIndet ? " indeterminate" : ""}" style="${isIndet ? "" : `width:${pct}%;`}"></div>
+          </div>
+          <div data-acct-detail="${pid}" class="ai-progress-hint">${escapeHtml(st.connectDetail || "First-time load/connecting can take a while.")}</div>
+        </div>`
+      : "";
 
     cards.push(`
       <div class="account-card" data-acct-card="${pid}">
@@ -224,6 +238,7 @@ export async function loadAccountsUI() {
           </div>
           <div class="account-actions">${actions.join("")}</div>
         </div>
+        ${connectProgHtml}
         <div class="${msgCls}" data-acct-msg="${pid}">${msgTxt}</div>
       </div>
     `);
@@ -300,7 +315,7 @@ export async function loadAccountsUI() {
   listEl.querySelectorAll("[data-acct-signin]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const pid = btn.dataset.acctSignin;
-      setAccountTestFeedback(pid, "testing", "Opening sign-in...");
+      setAccountTestFeedback(pid, null, "");
       await startAccountSignIn(pid);
       loadAccountsUI();
     });
@@ -349,10 +364,26 @@ export async function loadAccountsUI() {
   });
 }
 
-export function refreshAccountsIfVisible() {
-  if (el.settingsModal.classList.contains("visible") && $("settab-accounts").style.display !== "none") {
-    loadAccountsUI();
+export function refreshAccountsIfVisible(progressMsg = null) {
+  if (!el.settingsModal.classList.contains("visible") || $("settab-accounts").style.display === "none") return;
+  if (progressMsg && progressMsg.running && progressMsg.provider) {
+    const pid = progressMsg.provider;
+    const fill = document.querySelector(`[data-acct-fill="${pid}"]`);
+    if (fill) {
+      const pct = Math.max(0, Math.min(100, Number(progressMsg.percent || 0)));
+      const isIndet = !!progressMsg.indeterminate || (!progressMsg.downloading && pct <= 10);
+      fill.classList.toggle("indeterminate", isIndet);
+      fill.style.width = isIndet ? "" : `${pct}%`;
+      const stEl = document.querySelector(`[data-acct-stage="${pid}"]`);
+      if (stEl && progressMsg.stage) stEl.textContent = progressMsg.stage;
+      const pctEl = document.querySelector(`[data-acct-pct="${pid}"]`);
+      if (pctEl) pctEl.textContent = (!isIndet && pct > 0) ? `${pct}%` : "";
+      const detEl = document.querySelector(`[data-acct-detail="${pid}"]`);
+      if (detEl) detEl.textContent = progressMsg.detail || "First-time load/connecting can take a while.";
+      return;
+    }
   }
+  loadAccountsUI();
 }
 
 export async function checkForUpdates(force = false) {

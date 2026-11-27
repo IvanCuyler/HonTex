@@ -14,6 +14,7 @@ import {
   el,
   escapeHtml,
   getLlmLogoSvg,
+  isSafeHttpUrl,
   openDiffModal,
   renderSimpleMarkdown,
   renderUnifiedDiffHtml,
@@ -167,8 +168,13 @@ export async function runAiWarmup(forceModels = false) {
   setWarmIndicator(
     "warming",
     `Preparing ${meta.name}...`,
-    "Loading models & warming session for faster replies",
+    "First-time load/connecting can take a while",
   );
+  const slowTimer = setTimeout(() => {
+    if (state.aiWarmupPromise && el.aiWarmupSub) {
+      el.aiWarmupSub.textContent = "Still loading — first-time load/connecting can take a while...";
+    }
+  }, 4500);
 
   const task = (async () => {
     try {
@@ -186,6 +192,7 @@ export async function runAiWarmup(forceModels = false) {
     } catch (_) {
       setWarmIndicator("");
     } finally {
+      clearTimeout(slowTimer);
       state.aiWarmupPromise = null;
     }
   })();
@@ -194,21 +201,89 @@ export async function runAiWarmup(forceModels = false) {
   return task;
 }
 
-export async function startAccountSignIn(prov) {
+let pendingInstallProvider = null;
+
+function closeAiInstallModal() {
+  pendingInstallProvider = null;
+  if (el.aiInstallModal) el.aiInstallModal.classList.remove("visible");
+}
+
+function openAiInstallConsentModal(prov, info = null) {
+  const modal = el.aiInstallModal;
+  if (!modal) return false;
   const meta = PROVIDER_META[prov] || { name: prov, fullName: prov };
-  connectLiveState[prov] = { running: true, stage: `Opening ${meta.name} sign-in...`, error: "" };
+  const pState = (state.aiConfig && state.aiConfig.providers && state.aiConfig.providers[prov]) || {};
+  const name = (info && info.name) || pState.installerName || `${meta.fullName} Sign-In Helper`;
+  const summary = (info && info.summary) || pState.installerSummary || `Official ${meta.fullName} sign-in connector needed to connect your personal account.`;
+  const command = (info && info.command) || pState.installerCommand || "";
+  const pathHint = (info && info.pathHint) || pState.installerPathHint || "User local app directory";
+  const docsUrl = (info && info.docsUrl) || pState.installerDocsUrl || "";
+
+  pendingInstallProvider = prov;
+  if ($("ai-install-logo")) $("ai-install-logo").innerHTML = getLlmLogoSvg(prov, 18);
+  if ($("ai-install-title")) $("ai-install-title").textContent = `Download ${name}?`;
+  if ($("ai-install-lead")) {
+    $("ai-install-lead").innerHTML = `Signing in to your personal <strong>${escapeHtml(meta.fullName)}</strong> account requires a one-time download of <strong>${escapeHtml(name)}</strong> onto your computer.`;
+  }
+  if ($("ai-install-summary")) $("ai-install-summary").textContent = summary;
+  if ($("ai-install-cmd")) $("ai-install-cmd").textContent = command || `Official ${meta.fullName} installer`;
+  if ($("ai-install-path")) $("ai-install-path").textContent = pathHint;
+  const docsEl = $("ai-install-docs");
+  if (docsEl) {
+    if (docsUrl && isSafeHttpUrl(docsUrl)) {
+      docsEl.href = docsUrl;
+      docsEl.style.display = "inline";
+    } else {
+      docsEl.style.display = "none";
+    }
+  }
+  modal.classList.add("visible");
+  return true;
+}
+
+export async function startAccountSignIn(prov, allowInstall = false) {
+  const meta = PROVIDER_META[prov] || { name: prov, fullName: prov };
+  const pState = (state.aiConfig && state.aiConfig.providers && state.aiConfig.providers[prov]) || {};
+  if (!allowInstall && pState.cliInstalled === false) {
+    openAiInstallConsentModal(prov);
+    return;
+  }
+
+  connectLiveState[prov] = {
+    running: true,
+    stage: allowInstall ? `Downloading ${pState.installerName || meta.name} (one-time setup)...` : `Connecting to ${meta.name}...`,
+    detail: allowInstall ? "First-time setup downloads required components and can take 1–2 minutes." : "First-time load/connecting can take a while.",
+    percent: allowInstall ? 6 : 10,
+    downloading: !!allowInstall,
+    indeterminate: !allowInstall,
+    error: "",
+  };
   renderCurrentConnectCard();
   try {
     const res = await api("/api/ai/connect", {
       method: "POST",
-      body: JSON.stringify({ provider: prov }),
+      body: JSON.stringify({ provider: prov, allowInstall: !!allowInstall }),
     });
+    if (res && res.needsInstallConsent) {
+      delete connectLiveState[prov];
+      renderCurrentConnectCard();
+      openAiInstallConsentModal(prov, res.installer || null);
+      return;
+    }
     if (res.stage) {
-      connectLiveState[prov] = { running: true, stage: res.stage, error: "" };
+      connectLiveState[prov] = {
+        running: true,
+        stage: res.stage,
+        detail: res.detail || "First-time load/connecting can take a while.",
+        percent: Number(res.percent || 5),
+        downloading: !!res.downloading,
+        indeterminate: res.indeterminate !== undefined ? !!res.indeterminate : true,
+        error: "",
+      };
       renderCurrentConnectCard();
     }
   } catch (err) {
-    connectLiveState[prov] = { running: false, stage: "", error: err.message };
+    connectLiveState[prov] = { running: false, stage: "", detail: "", percent: 0, downloading: false, indeterminate: false, error: err.message };
     renderCurrentConnectCard();
     showToast("Sign-in failed: " + err.message, 4500);
   }
@@ -220,12 +295,17 @@ export function handleAiConnectProgress(msg) {
   connectLiveState[prov] = {
     running: !!msg.running,
     stage: msg.stage || "",
+    detail: msg.detail || "",
+    percent: Number(msg.percent || 0),
+    downloading: !!msg.downloading,
+    indeterminate: !!msg.indeterminate,
     error: msg.error || "",
   };
   if (msg.connected) {
     delete connectLiveState[prov];
     const meta = PROVIDER_META[prov] || { name: prov };
-    showToast(`Connected your ${meta.name} account!`, 3500);
+    const isCodePrompt = /paste|powershell|terminal/i.test(msg.stage || "");
+    showToast(isCodePrompt ? msg.stage : `Connected your ${meta.name} account!`, isCodePrompt ? 7500 : 3500);
     api("/api/ai/config").then((fresh) => {
       applyAiConfigUI(fresh);
       if (state.aiConfig.provider === prov) {
@@ -495,21 +575,66 @@ export function applyAiConfigUI(cfg) {
 function renderConnectCard(prov, meta, pState) {
   if (pState.configured) {
     el.aiConnectCard.style.display = "none";
+    el.aiConnectCard.dataset.busyProv = "";
     return;
   }
   el.aiConnectCard.style.display = "flex";
 
-  const live = connectLiveState[prov] || (pState.connecting ? { running: true, stage: pState.connectStage, error: "" } : null);
+  const live = connectLiveState[prov] || (pState.connecting ? {
+    running: true,
+    stage: pState.connectStage,
+    detail: pState.connectDetail || "First-time load/connecting can take a while.",
+    percent: Number(pState.connectPercent || 0),
+    downloading: !!pState.connectDownloading,
+    indeterminate: !!pState.connectIndeterminate,
+    error: "",
+  } : null);
   const isBusy = !!(live && live.running);
   const stageText = (live && live.stage) || "";
+  const detailText = (live && live.detail) || "First-time load/connecting can take a while.";
+  const pct = Math.max(0, Math.min(100, Number((live && live.percent) || 0)));
+  const isDownloading = !!(live && live.downloading);
+  const isIndet = isBusy && (!!(live && live.indeterminate) || (!isDownloading && pct <= 10));
   const errText = (live && live.error) || "";
 
+  // Smooth in-place progress update while busy so the bar animates cleanly without resetting
+  if (isBusy && el.aiConnectCard.dataset.busyProv === prov && $("ai-connect-progress-fill")) {
+    const btnLbl = $("ai-connect-btn-label");
+    if (btnLbl) btnLbl.textContent = isDownloading ? "Setting up..." : "Connecting...";
+    const stageEl = $("ai-connect-stage");
+    if (stageEl) stageEl.textContent = stageText || `Connecting to ${meta.name}...`;
+    const pctEl = $("ai-connect-pct");
+    if (pctEl) pctEl.textContent = (!isIndet && pct > 0) ? `${pct}%` : "";
+    const fillEl = $("ai-connect-progress-fill");
+    if (fillEl) {
+      fillEl.classList.toggle("indeterminate", isIndet);
+      fillEl.style.width = isIndet ? "" : `${pct}%`;
+    }
+    const detailEl = $("ai-connect-detail");
+    if (detailEl) detailEl.textContent = detailText;
+    return;
+  }
+
+  el.aiConnectCard.dataset.busyProv = isBusy ? prov : "";
   const headline = pState.headline || `Connect ${meta.name}`;
   const desc = pState.description || `Sign in with your ${meta.fullName} account to connect to your personal ${meta.name}.`;
   const btnLabel = pState.buttonLabel || `Sign in with ${meta.name}`;
   const detectedHint = pState.accountEmail
     ? `<div style="font-size:11px;color:var(--text-dim);">Account detected on this PC: <strong>${escapeHtml(pState.accountEmail)}</strong></div>`
     : "";
+
+  const progressBlock = isBusy
+    ? `<div class="ai-progress-wrap">
+        <div class="ai-progress-row">
+          <span id="ai-connect-stage">${escapeHtml(stageText || `Connecting to ${meta.name}...`)}</span>
+          <span id="ai-connect-pct" class="ai-progress-pct">${(!isIndet && pct > 0) ? `${pct}%` : ""}</span>
+        </div>
+        <div class="progress-track progress-track-sm">
+          <div id="ai-connect-progress-fill" class="progress-fill${isIndet ? " indeterminate" : ""}" style="${isIndet ? "" : `width:${pct}%;`}"></div>
+        </div>
+        <div id="ai-connect-detail" class="ai-progress-hint">${escapeHtml(detailText)}</div>
+      </div>`
+    : `<div class="ai-progress-hint">First-time setup &amp; connecting can take a while.</div>`;
 
   el.aiConnectCard.innerHTML = `
     <div class="ai-connect-head">
@@ -519,9 +644,9 @@ function renderConnectCard(prov, meta, pState) {
     <div class="ai-connect-sub">${escapeHtml(desc)}</div>
     ${detectedHint}
     <button id="inline-account-signin" type="button" class="btn btn-primary" style="width:100%;justify-content:center;padding:8px 12px;" ${isBusy ? "disabled" : ""}>
-      ${isBusy ? `<span class="spin" style="margin-right:6px;"></span><span>Signing in...</span>` : `<span class="llm-ico">${getLlmLogoSvg(prov, 14)}</span><span>${escapeHtml(btnLabel)}</span>`}
+      ${isBusy ? `<span class="spin" style="margin-right:6px;"></span><span id="ai-connect-btn-label">${isDownloading ? "Setting up..." : "Connecting..."}</span>` : `<span class="llm-ico">${getLlmLogoSvg(prov, 14)}</span><span>${escapeHtml(btnLabel)}</span>`}
     </button>
-    ${stageText ? `<div style="font-size:11.5px;color:var(--text-muted);line-height:1.4;">${escapeHtml(stageText)}</div>` : ""}
+    ${progressBlock}
     ${errText ? `<div style="font-size:11.5px;color:var(--red);line-height:1.4;">${escapeHtml(errText)}</div>` : ""}
   `;
 
@@ -867,6 +992,30 @@ export function bindAiEvents() {
     el.aiSettingsPanel.classList.remove("visible");
     startAccountSignIn(state.aiConfig.provider);
   });
+
+  // Explicit download consent modal actions (Gemini, Claude, ChatGPT)
+  if ($("ai-install-close")) $("ai-install-close").addEventListener("click", closeAiInstallModal);
+  if ($("ai-install-cancel")) $("ai-install-cancel").addEventListener("click", closeAiInstallModal);
+  if ($("ai-install-confirm")) {
+    $("ai-install-confirm").addEventListener("click", () => {
+      const prov = pendingInstallProvider;
+      closeAiInstallModal();
+      if (prov) startAccountSignIn(prov, true);
+    });
+  }
+  if ($("ai-install-apikey")) {
+    $("ai-install-apikey").addEventListener("click", async () => {
+      const prov = pendingInstallProvider || state.aiConfig.provider || "gemini";
+      closeAiInstallModal();
+      if (el.settingsModal) el.settingsModal.classList.remove("visible");
+      if (!el.aiDrawer.classList.contains("visible")) toggleAiDrawer(true);
+      if (state.aiConfig.provider !== prov) await switchAiProvider(prov);
+      el.aiSettingsPanel.classList.add("visible");
+      const adv = $("ai-advanced-details");
+      if (adv) adv.open = true;
+      setTimeout(() => { if (el.aiKeyInput) el.aiKeyInput.focus(); }, 60);
+    });
+  }
   $("ai-account-signout-btn").addEventListener("click", async () => {
     try {
       const res = await api("/api/ai/disconnect", {

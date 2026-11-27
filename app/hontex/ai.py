@@ -143,6 +143,10 @@ CLI_SPECS = {
         "description": "Sign in with your Google account to connect to your personal Gemini.",
         "displayName": "Gemini",
         "accountLabel": "Google account",
+        "installerName": "Google Antigravity CLI (agy)",
+        "installerSummary": "Official standalone Google command-line connector (~80 MB). Lets HonTex sign in to your Google / Gemini account without needing the full Antigravity desktop app or an API key.",
+        "installerPathHintWin": "%LOCALAPPDATA%\\agy\\bin",
+        "installerPathHintPosix": "~/.local/bin (or ~/.antigravity/bin)",
         "installHintWin": "irm https://antigravity.google/cli/install.ps1 | iex",
         "installHintPosix": "curl -fsSL https://antigravity.google/cli/install.sh | bash",
         "docsUrl": "https://antigravity.google/docs/cli/reference",
@@ -160,6 +164,10 @@ CLI_SPECS = {
         "description": "Sign in with your Anthropic account to connect to your personal Claude.",
         "displayName": "Claude",
         "accountLabel": "Anthropic account",
+        "installerName": "Anthropic Claude Code CLI (claude)",
+        "installerSummary": "Official standalone Anthropic command-line connector. Lets HonTex sign in to your Claude Pro/Max account without an API key.",
+        "installerPathHintWin": "%LOCALAPPDATA%\\Programs\\claude (or ~/.local/bin)",
+        "installerPathHintPosix": "~/.local/bin",
         "installHintWin": "irm https://claude.ai/install.ps1 | iex",
         "installHintPosix": "curl -fsSL https://claude.ai/install.sh | bash",
         "docsUrl": "https://claude.ai/code",
@@ -177,6 +185,10 @@ CLI_SPECS = {
         "description": "Sign in with your OpenAI account to connect to your personal ChatGPT.",
         "displayName": "ChatGPT",
         "accountLabel": "OpenAI account",
+        "installerName": "OpenAI Codex CLI (@openai/codex)",
+        "installerSummary": "Official OpenAI command-line connector (installed via npm). Lets HonTex sign in to your ChatGPT Plus/Pro account without an API key.",
+        "installerPathHintWin": "%APPDATA%\\npm",
+        "installerPathHintPosix": "Global npm bin directory",
         "installHintWin": "npm install -g @openai/codex",
         "installHintPosix": "npm install -g @openai/codex",
         "docsUrl": "https://github.com/openai/codex",
@@ -258,7 +270,14 @@ def _extra_cli_search_dirs():
             ])
         dirs.append(home / ".antigravity" / "bin")
     else:
-        dirs.extend([Path("/opt/homebrew/bin"), Path("/usr/local/bin"), home / ".npm-global" / "bin"])
+        dirs.extend([
+            Path("/opt/homebrew/bin"),
+            Path("/usr/local/bin"),
+            home / ".npm-global" / "bin",
+            home / ".antigravity" / "bin",
+            home / ".agy" / "bin",
+            Path("/Applications/Antigravity.app/Contents/Resources/app/bin"),
+        ])
     out = []
     for d in dirs:
         try:
@@ -292,8 +311,52 @@ def detect_ai_clis():
     return {prov: find_cli_executable(spec["binary"]) for prov, spec in CLI_SPECS.items()}
 
 
-def install_ai_cli(provider):
-    """Run the vetted official vendor installer for a supported subscription CLI."""
+def _enriched_cli_env():
+    """Ensure standard user & Homebrew tool directories are on PATH (vital for macOS .app launches)."""
+    env = os.environ.copy()
+    if platform.system() != "Windows":
+        home = str(Path.home())
+        extras = ["/opt/homebrew/bin", "/usr/local/bin", os.path.join(home, ".local", "bin"), os.path.join(home, ".npm-global", "bin")]
+        cur = env.get("PATH", "")
+        parts = [p for p in cur.split(os.pathsep) if p]
+        for ex in reversed(extras):
+            if ex not in parts:
+                parts.insert(0, ex)
+        env["PATH"] = os.pathsep.join(parts)
+    return env
+
+
+def _parse_installer_progress_line(line, vendor_name, cur_pct):
+    """Map raw installer output into clean, user-friendly stage/detail/percent updates (no CLI jargon)."""
+    low = (line or "").strip().lower()
+    if not low:
+        return None, None, cur_pct
+
+    pct = cur_pct
+    stage = None
+    m_pct = re.search(r"(\d{1,3})(?:\.\d+)?\s*%", low)
+    if m_pct:
+        raw_p = min(100, max(0, int(m_pct.group(1))))
+        # Map 0..100% transfer output smoothly into the 12..78% download band
+        mapped = 12 + int(raw_p * 0.66)
+        if mapped > pct:
+            pct = min(78, mapped)
+
+    if any(k in low for k in ("extract", "unpack", "expand", "uncompress", "inflating", "tar ")):
+        stage = "Extracting {} components...".format(vendor_name)
+        pct = max(pct, 76)
+    elif any(k in low for k in ("install", "linking", "added ", "verif", "setting up", "installed", "complete", "success", "ready")):
+        stage = "Finishing {} setup...".format(vendor_name)
+        pct = max(pct, 82)
+    elif any(k in low for k in ("download", "fetching", "fetch ", "receiving", "get ", "http", "mb", "kb")):
+        stage = "Downloading {} components (one-time setup)...".format(vendor_name)
+        pct = max(pct, 15)
+
+    return stage, None, min(85, pct)
+
+
+def install_ai_cli(provider, on_progress=None):
+    """Run the vetted official vendor installer for a supported subscription CLI with live streamed progress."""
     prov = normalize_provider_id(provider)
     spec = CLI_SPECS.get(prov)
     if not spec:
@@ -301,6 +364,7 @@ def install_ai_cli(provider):
 
     is_win = platform.system() == "Windows"
     sub_kwargs = hidden_subprocess_kwargs()
+    env = _enriched_cli_env()
 
     if spec.get("requiresNpm"):
         npm_exe = find_cli_executable("npm")
@@ -318,20 +382,116 @@ def install_ai_cli(provider):
     else:
         raise ValueError("No installer configured for provider: {}".format(prov))
 
-    proc = subprocess.run(
+    vendor = spec["vendorName"]
+    pct_state = {
+        "percent": 10,
+        "stage": "Downloading {} components (one-time setup)...".format(vendor),
+        "detail": "First-time setup downloads required components and can take 1–2 minutes.",
+    }
+
+    def _emit_inst(stage=None, detail=None, percent=None):
+        if stage:
+            pct_state["stage"] = stage
+        if detail:
+            pct_state["detail"] = detail
+        if percent is not None:
+            pct_state["percent"] = max(pct_state["percent"], min(85, int(percent)))
+        if on_progress:
+            on_progress({
+                "stage": pct_state["stage"],
+                "detail": pct_state["detail"],
+                "percent": pct_state["percent"],
+                "downloading": True,
+                "indeterminate": False,
+            })
+
+    _emit_inst()
+
+    proc = subprocess.Popen(
         cmd,
+        stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
-        encoding="utf-8",
-        errors="replace",
-        timeout=240,
+        env=env,
         **sub_kwargs,
     )
-    output = sanitize_diagnostic_text((proc.stdout or "").strip(), 1200)
+
+    chunks = []
+    reader_done = threading.Event()
+
+    def _read_stream():
+        try:
+            buf = ""
+            while True:
+                raw = proc.stdout.read(256) if proc.stdout else b""
+                if not raw:
+                    break
+                text = raw.decode("utf-8", errors="replace")
+                chunks.append(text)
+                buf += text
+                while "\n" in buf or "\r" in buf:
+                    m = re.search(r"[\r\n]", buf)
+                    if not m:
+                        break
+                    line, buf = buf[:m.start()], buf[m.end():]
+                    st, det, new_p = _parse_installer_progress_line(line, vendor, pct_state["percent"])
+                    if st or new_p > pct_state["percent"]:
+                        _emit_inst(stage=st, detail=det, percent=new_p)
+            if buf.strip():
+                st, det, new_p = _parse_installer_progress_line(buf, vendor, pct_state["percent"])
+                if st or new_p > pct_state["percent"]:
+                    _emit_inst(stage=st, detail=det, percent=new_p)
+        except Exception:
+            pass
+        finally:
+            reader_done.set()
+
+    t_reader = threading.Thread(target=_read_stream, daemon=True)
+    t_reader.start()
+
+    t0 = time.time()
+    last_tick = t0
+    timed_out = False
+    while proc.poll() is None:
+        elapsed = time.time() - t0
+        if elapsed > 240:
+            timed_out = True
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            break
+        if time.time() - last_tick >= 2.0:
+            last_tick = time.time()
+            # Gently advance bar during silent downloads (capped at 80% until install actually finishes)
+            soft_pct = min(80, max(pct_state["percent"] + 2, 12 + int(min(elapsed, 68))))
+            secs = int(elapsed)
+            det = (
+                "Still downloading & setting up ({}s) — first-time setup can take 1–2 minutes.".format(secs)
+                if secs >= 6
+                else pct_state["detail"]
+            )
+            _emit_inst(detail=det, percent=soft_pct)
+        time.sleep(0.25)
+
+    reader_done.wait(timeout=3.0)
+    try:
+        if proc.stdout:
+            proc.stdout.close()
+    except Exception:
+        pass
+
+    rc = proc.wait(timeout=5) if not timed_out else -1
+    output = sanitize_diagnostic_text("".join(chunks).strip(), 1200)
     exe = find_cli_executable(spec["binary"])
-    if proc.returncode != 0 and not exe:
+    if timed_out:
         raise AIProviderError(
-            "Failed to install {} (exit {}): {}".format(spec["displayName"], proc.returncode, output or "Unknown error"),
+            "Setting up {} timed out after 4 minutes. Check your internet connection and try again.".format(spec["displayName"]),
+            kind="install_failed",
+        )
+    if rc != 0 and not exe:
+        raise AIProviderError(
+            "Failed to install {} (exit {}): {}".format(spec["displayName"], rc, output or "Unknown error"),
             kind="install_failed",
         )
     return {
@@ -368,7 +528,8 @@ def launch_cli_login(provider):
         )
     elif sys_name == "Darwin":
         quoted = " ".join('"{}"'.format(a.replace('"', '\\"')) for a in login_cmd)
-        osa = 'tell application "Terminal" to do script "{}"'.format(quoted.replace('"', '\\"'))
+        escaped = quoted.replace("\\", "\\\\").replace('"', '\\"')
+        osa = 'tell application "Terminal"\n  activate\n  do script "{}"\nend tell'.format(escaped)
         subprocess.Popen(["osascript", "-e", osa])
     else:
         for term in ("x-terminal-emulator", "gnome-terminal", "konsole", "xfce4-terminal", "xterm"):
@@ -541,15 +702,18 @@ def get_account_identity(provider, home_dir=None, appdata_dir=None):
 def has_local_account_credentials(provider):
     """Non-intrusive existence check for vendor OAuth session markers (never reads/exposes tokens)."""
     home = Path.home()
-    if provider == "claude":
-        return (home / ".claude" / ".credentials.json").is_file()
-    if provider == "chatgpt":
-        return (home / ".codex" / "auth.json").is_file()
-    if provider == "gemini":
-        return (
-            (home / ".gemini" / "antigravity-cli" / "credentials.json").is_file()
-            or (home / ".gemini" / "oauth_creds.json").is_file()
-        )
+    try:
+        if provider == "claude":
+            return (home / ".claude" / ".credentials.json").is_file()
+        if provider == "chatgpt":
+            return (home / ".codex" / "auth.json").is_file()
+        if provider == "gemini":
+            return (
+                (home / ".gemini" / "antigravity-cli" / "credentials.json").is_file()
+                or (home / ".gemini" / "oauth_creds.json").is_file()
+            )
+    except OSError:
+        return False
     return False
 
 
@@ -572,35 +736,90 @@ def mark_account_connected(config_path, provider, connected):
     return cfg
 
 
-def connect_account_flow(provider, config_path, on_progress=None):
-    """Single-click account sign-in: silently prepares connector if missing, checks existing session, or opens browser OAuth."""
+def connect_account_flow(provider, config_path, on_progress=None, allow_install=False):
+    """Single-click account sign-in: downloads connector with live progress only if user consented, checks session, or opens OAuth."""
     prov = normalize_provider_id(provider)
     spec = CLI_SPECS.get(prov)
     if not spec:
         raise ValueError("Unsupported AI provider: {}".format(provider))
 
-    def _emit(stage, running=True, connected=False, error=""):
+    def _emit(stage, running=True, connected=False, error="", percent=0, detail="", downloading=False, indeterminate=False):
         if on_progress:
-            on_progress({"provider": prov, "stage": stage, "running": running, "connected": connected, "error": error})
+            on_progress({
+                "provider": prov,
+                "stage": stage,
+                "detail": detail,
+                "percent": percent,
+                "downloading": downloading,
+                "indeterminate": indeterminate,
+                "running": running,
+                "connected": connected,
+                "error": error,
+            })
 
     exe = find_cli_executable(spec["binary"])
+    was_fresh_install = False
     if not exe:
-        _emit("Preparing {} sign-in (one-time setup)...".format(spec["vendorName"]))
-        res = install_ai_cli(prov)
+        if not allow_install:
+            raise AIProviderError(
+                "Downloading {} requires your confirmation first.".format(spec.get("installerName") or spec["displayName"]),
+                kind="install_consent_required",
+            )
+        was_fresh_install = True
+        _emit(
+            "Downloading {} (one-time setup)...".format(spec.get("installerName") or spec["vendorName"]),
+            percent=6,
+            detail="First-time setup downloads required components and can take 1–2 minutes.",
+            downloading=True,
+        )
+
+        def _on_inst(ev):
+            _emit(
+                ev.get("stage") or "Downloading {} components...".format(spec["vendorName"]),
+                percent=ev.get("percent", 12),
+                detail=ev.get("detail") or "First-time setup downloads required components and can take 1–2 minutes.",
+                downloading=True,
+                indeterminate=bool(ev.get("indeterminate")),
+            )
+
+        res = install_ai_cli(prov, on_progress=_on_inst)
         exe = res.get("cliPath") or find_cli_executable(spec["binary"])
         if not exe:
             raise AIProviderError(
                 "Could not finish {} setup automatically. Please try again.".format(spec["vendorName"]),
                 kind="install_failed",
             )
+        _emit(
+            "{} setup complete. Preparing sign-in...".format(spec["vendorName"]),
+            percent=86,
+            detail="Almost ready — opening sign-in next.",
+            downloading=False,
+        )
+    else:
+        _emit(
+            "Connecting to {}...".format(spec["displayName"]),
+            percent=25,
+            detail="First-time load/connecting can take a while.",
+            indeterminate=True,
+        )
 
-    is_win = platform.system() == "Windows"
     sub_kwargs = hidden_subprocess_kwargs()
+    term_name = "PowerShell" if platform.system() == "Windows" else "Terminal"
+    term_hint = "Finish signing in in the {} window that opened — if prompted with a code, paste it into {} and press Enter.".format(
+        term_name, term_name
+    )
 
     # Fast check: if this PC is already signed in (e.g. Google/Antigravity session), connect instantly!
+    # Skip slow probe on a brand-new install with no local credentials so the user isn't stuck waiting.
     auth_check = list(spec.get("authCheckArgs") or [])
-    if auth_check:
-        _emit("Checking your {} sign-in...".format(spec["accountLabel"]))
+    has_existing_hint = has_local_account_credentials(prov) or bool(get_account_identity(prov).get("email"))
+    if auth_check and (not was_fresh_install or has_existing_hint):
+        _emit(
+            "Checking your {} sign-in...".format(spec["accountLabel"]),
+            percent=88 if was_fresh_install else 55,
+            detail="First-time load/connecting can take a while.",
+            indeterminate=True,
+        )
         try:
             chk = subprocess.run(
                 [exe] + auth_check,
@@ -609,17 +828,22 @@ def connect_account_flow(provider, config_path, on_progress=None):
                 stderr=subprocess.STDOUT,
                 encoding="utf-8",
                 errors="replace",
-                timeout=25,
+                timeout=15,
                 **sub_kwargs,
             )
             if chk.returncode == 0 and (chk.stdout or "").strip() and not AUTH_ERROR_PATTERN.search(chk.stdout or ""):
                 mark_account_connected(config_path, prov, True)
-                _emit("Connected to your {}!".format(spec["accountLabel"]), running=False, connected=True)
+                _emit("Connected to your {}!".format(spec["accountLabel"]), running=False, connected=True, percent=100)
                 return {"ok": True, "provider": prov, "connected": True}
         except Exception:
             pass
 
-    _emit("Opening your browser — sign in with your {}...".format(spec["accountLabel"]))
+    _emit(
+        "Opening sign-in for your {}...".format(spec["accountLabel"]),
+        percent=92,
+        detail=term_hint if not spec.get("headlessOAuth") else "Complete sign-in in the browser window that opens. First-time connection can take a moment.",
+        indeterminate=True,
+    )
     if spec.get("headlessOAuth"):
         cmd = [exe] + list(spec.get("loginArgs") or [])
         t0 = time.time()
@@ -636,12 +860,12 @@ def connect_account_flow(provider, config_path, on_progress=None):
         out = sanitize_diagnostic_text((proc.stdout or "").strip(), 400)
         if proc.returncode == 0:
             mark_account_connected(config_path, prov, True)
-            _emit("Connected to your {}!".format(spec["accountLabel"]), running=False, connected=True)
+            _emit("Connected to your {}!".format(spec["accountLabel"]), running=False, connected=True, percent=100)
             return {"ok": True, "provider": prov, "connected": True}
         if (time.time() - t0) < 3.0 and re.search(r"(unknown command|unrecognized|tty|interactive)", out, re.I):
             launch_cli_login(prov)
             mark_account_connected(config_path, prov, True)
-            _emit("Finish signing in in the window that opened, then start chatting.", running=False, connected=True)
+            _emit(term_hint, running=False, connected=True, percent=100)
             return {"ok": True, "provider": prov, "connected": True}
         raise AIProviderError(
             "Sign-in did not complete ({}). Please try again.".format(out or "cancelled"),
@@ -650,7 +874,7 @@ def connect_account_flow(provider, config_path, on_progress=None):
 
     launch_cli_login(prov)
     mark_account_connected(config_path, prov, True)
-    _emit("Finish signing in in the window that opened, then start chatting.", running=False, connected=True)
+    _emit(term_hint, running=False, connected=True, percent=100)
     return {"ok": True, "provider": prov, "connected": True}
 
 

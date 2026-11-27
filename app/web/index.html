@@ -23,7 +23,7 @@
           <img src="/logo.png?v=9" alt="" class="brand-logo" />
           <span class="brand-wordmark">
             <span class="brand-text">HonTex</span>
-            <button id="brand-version-tag" type="button" class="brand-ver hide-narrow" title="HonTex version — click to check for updates">v1.0.1</button>
+            <button id="brand-version-tag" type="button" class="brand-ver hide-narrow" title="HonTex version — click to check for updates">v1.0.2</button>
           </span>
         </div>
         <span class="bar-divider"></span>
@@ -313,11 +313,14 @@
 
         <!-- First-Open Background Warmup Loader -->
         <div id="ai-warmup-card" class="ai-warmup-card" style="display:none;">
-          <span class="spin"></span>
-          <div style="min-width:0;">
-            <div id="ai-warmup-title" class="ai-warmup-title">Preparing Gemini...</div>
-            <div id="ai-warmup-sub" class="ai-warmup-sub">Loading models &amp; warming session for faster chat</div>
+          <div class="ai-warmup-row">
+            <span class="spin"></span>
+            <div style="min-width:0;flex:1;">
+              <div id="ai-warmup-title" class="ai-warmup-title">Preparing AI...</div>
+              <div id="ai-warmup-sub" class="ai-warmup-sub">First-time load/connecting can take a while</div>
+            </div>
           </div>
+          <div class="progress-track progress-track-sm"><div class="progress-fill indeterminate"></div></div>
         </div>
 
         <!-- Account Settings (Quiet & Minimal) -->
@@ -637,7 +640,7 @@
           <div class="ai-connect-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div>
-                <div style="font-weight:600;font-size:13.5px;color:var(--text);">HonTex <span id="settings-version-label">v1.0.1</span></div>
+                <div style="font-weight:600;font-size:13.5px;color:var(--text);">HonTex <span id="settings-version-label">v1.0.2</span></div>
                 <div id="settings-update-desc" class="ai-connect-sub" style="margin-top:3px;">Checks GitHub Releases automatically for hotfixes. Your settings, API keys, projects, and LaTeX engine are never touched.</div>
               </div>
               <div style="display:flex;gap:6px;">
@@ -704,6 +707,42 @@
     </div>
   </div>
 
+  <!-- Explicit Download Consent Modal for AI Sign-In Connectors (Gemini / Claude / ChatGPT) -->
+  <div id="ai-install-modal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <span style="display:inline-flex;align-items:center;gap:8px;">
+          <span id="ai-install-logo" class="llm-ico"></span>
+          <span id="ai-install-title">Download Sign-In Helper?</span>
+        </span>
+        <button id="ai-install-close" type="button" class="btn btn-sm btn-ghost">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div id="ai-install-lead" style="font-size:13px;color:var(--text);line-height:1.5;"></div>
+        <div id="ai-install-summary" style="font-size:12px;color:var(--text-muted);line-height:1.5;"></div>
+        <div class="install-cmd-box">
+          <div style="font-size:11px;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:0.04em;">What gets installed (official vendor tool)</div>
+          <code id="ai-install-cmd" class="install-cmd-code"></code>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;color:var(--text-dim);">
+            <span>Location: <strong id="ai-install-path" style="color:var(--text-muted);font-weight:500;"></strong></span>
+            <a id="ai-install-docs" class="ai-link" href="#" target="_blank" rel="noopener">Official docs &#8599;</a>
+          </div>
+        </div>
+        <div style="font-size:11.5px;color:var(--text-muted);line-height:1.45;">
+          HonTex never installs third-party software without asking. First-time download &amp; connecting can take 1–2 minutes.
+          Prefer <strong>zero downloads</strong>? Click <strong>Use API Key Instead</strong> below.
+        </div>
+      </div>
+      <div class="modal-foot" style="justify-content:space-between;flex-wrap:wrap;">
+        <button id="ai-install-apikey" type="button" class="btn">Use API Key Instead</button>
+        <div style="display:flex;gap:8px;">
+          <button id="ai-install-cancel" type="button" class="btn">Cancel</button>
+          <button id="ai-install-confirm" type="button" class="btn btn-primary">Download &amp; Sign In</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Diff / Snapshot Modal -->
   <div id="diff-modal" class="modal-backdrop">
     <div class="modal modal-lg">
@@ -722,6 +761,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="/js/main.js?v=15"></script>
+  <script type="module" src="/js/main.js?v=16"></script>
 </body>
 </html>

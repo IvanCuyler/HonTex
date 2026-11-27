@@ -9,6 +9,7 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "app"))
@@ -125,6 +126,20 @@ class TestHttpApiAndSecurity(unittest.TestCase):
             headers=self._csrf_headers(),
         )
         self.assertEqual(st_cli_bad, 400)
+
+        # Missing CLI without allowInstall must ask for explicit user consent instead of silently downloading
+        from hontex import ai as ai_mod
+        with mock.patch.object(ai_mod, "find_cli_executable", return_value=None):
+            st_cons, _, raw_cons = self._req(
+                "POST", "/api/ai/connect",
+                body={"provider": "claude"},
+                headers=self._csrf_headers(),
+            )
+        self.assertEqual(st_cons, 200)
+        cons_data = json.loads(raw_cons.decode("utf-8"))
+        self.assertTrue(cons_data.get("needsInstallConsent"))
+        self.assertFalse(cons_data.get("ok"))
+        self.assertIn("installer", cons_data)
 
     def test_gdrive_callback_blocks_reflected_xss_and_csrf(self):
         st, _, raw = self._req("GET", "/api/gdrive/callback?error=%3Cscript%3Ealert(1)%3C/script%3E")

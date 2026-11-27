@@ -238,6 +238,7 @@ export const el = {
   updatePill: $("update-pill"),
   settingsModal: $("settings-modal"),
   texSetupModal: $("tex-setup-modal"),
+  aiInstallModal: $("ai-install-modal"),
   projectSelect: $("project-select"),
   engineSelect: $("engine-select"),
   autoToggle: $("autocompile-toggle"),

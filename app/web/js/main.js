@@ -216,7 +216,7 @@ function connectSSE() {
     }
     if (msg.type === "ai-connect-progress") {
       handleAiConnectProgress(msg);
-      refreshAccountsIfVisible();
+      refreshAccountsIfVisible(msg);
       return;
     }
     if (msg.projectId && msg.projectId !== state.projectId) return;
@@ -311,6 +311,7 @@ function bindCoreEvents() {
     else if ((e.ctrlKey || e.metaKey) && e.key === "0") { e.preventDefault(); state.zoom = null; applyPdfZoom(); showZoomHud("Fit"); }
     else if (e.key === "Escape") {
       if (el.findBar.classList.contains("visible")) closeFindBar(true);
+      else if (el.aiInstallModal && el.aiInstallModal.classList.contains("visible")) el.aiInstallModal.classList.remove("visible");
       else if (el.diffModal.classList.contains("visible")) closeDiffModal();
       else if (el.settingsModal.classList.contains("visible")) el.settingsModal.classList.remove("visible");
       else if ($("storage-modal").classList.contains("visible")) $("storage-modal").classList.remove("visible");

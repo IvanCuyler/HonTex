@@ -613,6 +613,16 @@ class HonTexApp:
                 "accountMethod": ident.get("method", ""),
                 "connecting": bool(conn_st.get("running")),
                 "connectStage": conn_st.get("stage", ""),
+                "connectDetail": conn_st.get("detail", ""),
+                "connectPercent": int(conn_st.get("percent") or 0),
+                "connectDownloading": bool(conn_st.get("downloading")),
+                "connectIndeterminate": bool(conn_st.get("indeterminate")),
+                "cliInstalled": bool(cli_path),
+                "installerName": spec.get("installerName", spec["displayName"]),
+                "installerSummary": spec.get("installerSummary", ""),
+                "installerCommand": spec["installHintWin"] if is_win else spec["installHintPosix"],
+                "installerPathHint": spec["installerPathHintWin"] if is_win else spec["installerPathHintPosix"],
+                "installerDocsUrl": spec.get("docsUrl", ""),
                 "hasApiKey": bool(key),
                 "source": "subscription" if auth_mode == "subscription" else key_source,
                 "keyHint": ("..." + key[-4:]) if len(key) >= 6 else "",
@@ -733,7 +743,7 @@ class HonTexApp:
                 threading.Thread(target=_rewarm, daemon=True).start()
         return pub
 
-    def start_ai_connect(self, provider):
+    def start_ai_connect(self, provider, allow_install=False):
         prov = ai_mod.normalize_provider_id(provider)
         if prov not in ai_mod.CLI_SPECS:
             raise ValueError("Unsupported AI provider: {}".format(provider))
@@ -742,7 +752,35 @@ class HonTexApp:
             return {"ok": True, "provider": prov, "running": True, "stage": cur.get("stage", "Connecting...")}
 
         spec = ai_mod.CLI_SPECS[prov]
-        init_state = {"provider": prov, "running": True, "connected": False, "stage": "Starting {} sign-in...".format(spec["vendorName"]), "error": ""}
+        cli_path = ai_mod.find_cli_executable(spec["binary"])
+        if not cli_path and not allow_install:
+            is_win = os.name == "nt"
+            return {
+                "ok": False,
+                "needsInstallConsent": True,
+                "provider": prov,
+                "installer": {
+                    "name": spec.get("installerName", spec["displayName"]),
+                    "summary": spec.get("installerSummary", ""),
+                    "command": spec["installHintWin"] if is_win else spec["installHintPosix"],
+                    "pathHint": spec["installerPathHintWin"] if is_win else spec["installerPathHintPosix"],
+                    "docsUrl": spec.get("docsUrl", ""),
+                    "vendorName": spec["vendorName"],
+                    "displayName": spec["displayName"],
+                },
+            }
+
+        init_state = {
+            "provider": prov,
+            "running": True,
+            "connected": False,
+            "stage": "Downloading {} (one-time setup)...".format(spec.get("installerName") or spec["vendorName"]) if not cli_path else "Starting {} sign-in...".format(spec["vendorName"]),
+            "detail": "First-time setup downloads required components and can take 1–2 minutes." if not cli_path else "First-time load/connecting can take a while.",
+            "percent": 6 if not cli_path else 10,
+            "downloading": not bool(cli_path),
+            "indeterminate": bool(cli_path),
+            "error": "",
+        }
         self._ai_connect_states[prov] = init_state
         self.broadcast_sse({"type": "ai-connect-progress", **init_state})
 
@@ -752,9 +790,19 @@ class HonTexApp:
 
         def _worker():
             try:
-                ai_mod.connect_account_flow(prov, self.paths["ai_config"], on_progress=_on_progress)
+                ai_mod.connect_account_flow(prov, self.paths["ai_config"], on_progress=_on_progress, allow_install=allow_install)
             except Exception as exc:
-                err_st = {"provider": prov, "running": False, "connected": False, "stage": "", "error": str(exc)}
+                err_st = {
+                    "provider": prov,
+                    "running": False,
+                    "connected": False,
+                    "stage": "",
+                    "detail": "",
+                    "percent": 0,
+                    "downloading": False,
+                    "indeterminate": False,
+                    "error": str(exc),
+                }
                 self._ai_connect_states[prov] = err_st
                 self.broadcast_sse({"type": "ai-connect-progress", **err_st})
 

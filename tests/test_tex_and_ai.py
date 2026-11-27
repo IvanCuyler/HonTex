@@ -239,6 +239,67 @@ class TestSubscriptionClisAndSmartContext(unittest.TestCase):
                 self.assertNotIn("cli", spec["headline"].lower())
                 self.assertNotIn("cli", spec["description"].lower())
 
+    def test_first_time_install_streams_progress_and_skips_redundant_auth_probe(self):
+        class _FakeInstallProc:
+            def __init__(self, chunks):
+                self._buf = io.BytesIO(b"".join(chunks))
+                self.stdout = self._buf
+                self._done = False
+
+            def poll(self):
+                if self._buf.tell() >= len(self._buf.getvalue()):
+                    self._done = True
+                    return 0
+                return None
+
+            def wait(self, timeout=None):
+                return 0
+
+            def kill(self):
+                self._done = True
+
+        # 1. install_ai_cli parses % transfer + extract + finish milestones cleanly across providers
+        events = []
+        fake_inst = _FakeInstallProc([
+            b"Downloading archive...\n",
+            b"### 50%\r### 100%\n",
+            b"Extracting files...\n",
+            b"Installation complete!\n",
+        ])
+        with mock.patch("subprocess.Popen", return_value=fake_inst), \
+             mock.patch.object(ai_mod, "find_cli_executable", return_value="/usr/local/bin/agy"):
+            res = ai_mod.install_ai_cli("gemini", on_progress=events.append)
+        self.assertTrue(res["installed"])
+        pcts = [e["percent"] for e in events]
+        self.assertTrue(len(pcts) >= 3)
+        self.assertEqual(pcts, sorted(pcts))
+        self.assertGreaterEqual(pcts[-1], 80)
+        self.assertTrue(all(e["downloading"] for e in events))
+
+        # 2. connect_account_flow refuses silent install without consent, then installs with allow_install=True and skips slow auth probe
+        with tempfile.TemporaryDirectory() as td:
+            cfg_p = Path(td) / "ai.json"
+            with mock.patch.object(ai_mod, "find_cli_executable", return_value=None), \
+                 mock.patch.object(ai_mod, "install_ai_cli") as blocked_inst:
+                with self.assertRaises(ai_mod.AIProviderError) as ctx:
+                    ai_mod.connect_account_flow("gemini", cfg_p, allow_install=False)
+                self.assertEqual(ctx.exception.kind, "install_consent_required")
+                blocked_inst.assert_not_called()
+
+            flow_events = []
+            with mock.patch.object(ai_mod, "find_cli_executable", side_effect=[None, "/usr/local/bin/agy"]), \
+                 mock.patch.object(ai_mod, "install_ai_cli", return_value={"ok": True, "installed": True, "cliPath": "/usr/local/bin/agy"}), \
+                 mock.patch.object(ai_mod, "has_local_account_credentials", return_value=False), \
+                 mock.patch.object(ai_mod, "get_account_identity", return_value={"email": "", "name": "", "plan": "", "method": ""}), \
+                 mock.patch.object(ai_mod, "launch_cli_login", return_value={"ok": True}) as login_mock, \
+                 mock.patch("subprocess.run") as sub_run_mock:
+                out = ai_mod.connect_account_flow("gemini", cfg_p, on_progress=flow_events.append, allow_install=True)
+            self.assertTrue(out["connected"])
+            login_mock.assert_called_once_with("gemini")
+            sub_run_mock.assert_not_called()  # Skipped redundant 15-25s authCheckArgs probe on brand-new install!
+            self.assertTrue(any(e.get("downloading") for e in flow_events))
+            self.assertEqual(flow_events[-1]["percent"], 100)
+
 
 class TestApiFailFastAndConfigMigration(unittest.TestCase):
     def test_gemini_429_fails_fast_without_multi_model_retry_storm(self):
