@@ -12,7 +12,7 @@ echo "Installing HonTex from github.com/$REPO..."
 
 API_JSON="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")"
 TAG="$(printf '%s' "$API_JSON" | sed -n 's/.*"tag_name"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n1)"
-TAG="${TAG:-v1.0.2}"
+TAG="${TAG:-v1.0.3}"
 VER="${TAG#v}"
 
 if [ "$OS" = "Darwin" ]; then

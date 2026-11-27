@@ -289,9 +289,64 @@ export async function startAccountSignIn(prov, allowInstall = false) {
   }
 }
 
+export async function submitAccountSignInCode(prov, code) {
+  const trimmed = String(code || "").trim();
+  if (!trimmed) {
+    showToast("Paste the code from your browser first.");
+    return false;
+  }
+  const prev = connectLiveState[prov] || {};
+  connectLiveState[prov] = {
+    ...prev,
+    running: true,
+    awaitingCode: false,
+    verifyingCode: true,
+    stage: "Verifying your sign-in code...",
+    detail: "Just a moment while we complete sign-in.",
+    percent: 94,
+    indeterminate: true,
+    error: "",
+  };
+  renderCurrentConnectCard();
+  try {
+    await api("/api/ai/connect/code", {
+      method: "POST",
+      body: JSON.stringify({ provider: prov, code: trimmed }),
+    });
+    return true;
+  } catch (err) {
+    connectLiveState[prov] = {
+      ...prev,
+      running: true,
+      awaitingCode: true,
+      verifyingCode: false,
+      error: err.message,
+    };
+    renderCurrentConnectCard();
+    showToast(err.message, 4500);
+    return false;
+  }
+}
+
+export async function cancelAccountSignIn(prov) {
+  delete connectLiveState[prov];
+  renderCurrentConnectCard();
+  try {
+    await api("/api/ai/connect/cancel", {
+      method: "POST",
+      body: JSON.stringify({ provider: prov }),
+    });
+  } catch (_) {}
+}
+
 export function handleAiConnectProgress(msg) {
   const prov = msg.provider;
   if (!prov) return;
+  if (msg.cancelled) {
+    delete connectLiveState[prov];
+    if (state.aiConfig.provider === prov) renderCurrentConnectCard();
+    return;
+  }
   connectLiveState[prov] = {
     running: !!msg.running,
     stage: msg.stage || "",
@@ -299,13 +354,16 @@ export function handleAiConnectProgress(msg) {
     percent: Number(msg.percent || 0),
     downloading: !!msg.downloading,
     indeterminate: !!msg.indeterminate,
+    awaitingCode: !!msg.awaitingCode,
+    authUrl: msg.authUrl || "",
+    deviceCode: msg.deviceCode || "",
+    verifyingCode: !!msg.verifyingCode,
     error: msg.error || "",
   };
   if (msg.connected) {
     delete connectLiveState[prov];
     const meta = PROVIDER_META[prov] || { name: prov };
-    const isCodePrompt = /paste|powershell|terminal/i.test(msg.stage || "");
-    showToast(isCodePrompt ? msg.stage : `Connected your ${meta.name} account!`, isCodePrompt ? 7500 : 3500);
+    showToast(`Connected your ${meta.name} account!`, 3500);
     api("/api/ai/config").then((fresh) => {
       applyAiConfigUI(fresh);
       if (state.aiConfig.provider === prov) {
@@ -315,7 +373,7 @@ export function handleAiConnectProgress(msg) {
     }).catch(() => {});
     return;
   }
-  if (msg.error) {
+  if (msg.error && !msg.awaitingCode) {
     showToast(msg.error, 5000);
   }
   if (state.aiConfig.provider === prov) {
@@ -575,7 +633,7 @@ export function applyAiConfigUI(cfg) {
 function renderConnectCard(prov, meta, pState) {
   if (pState.configured) {
     el.aiConnectCard.style.display = "none";
-    el.aiConnectCard.dataset.busyProv = "";
+    el.aiConnectCard.dataset.busyMode = "";
     return;
   }
   el.aiConnectCard.style.display = "flex";
@@ -587,9 +645,17 @@ function renderConnectCard(prov, meta, pState) {
     percent: Number(pState.connectPercent || 0),
     downloading: !!pState.connectDownloading,
     indeterminate: !!pState.connectIndeterminate,
+    awaitingCode: !!pState.connectAwaitingCode,
+    authUrl: pState.connectAuthUrl || "",
+    deviceCode: pState.connectDeviceCode || "",
+    verifyingCode: !!pState.connectVerifyingCode,
     error: "",
   } : null);
   const isBusy = !!(live && live.running);
+  const awaitingCode = isBusy && !!(live && live.awaitingCode);
+  const verifyingCode = isBusy && !!(live && live.verifyingCode);
+  const authUrl = (live && live.authUrl && isSafeHttpUrl(live.authUrl)) ? live.authUrl : "";
+  const deviceCode = (live && live.deviceCode) || "";
   const stageText = (live && live.stage) || "";
   const detailText = (live && live.detail) || "First-time load/connecting can take a while.";
   const pct = Math.max(0, Math.min(100, Number((live && live.percent) || 0)));
@@ -597,10 +663,12 @@ function renderConnectCard(prov, meta, pState) {
   const isIndet = isBusy && (!!(live && live.indeterminate) || (!isDownloading && pct <= 10));
   const errText = (live && live.error) || "";
 
-  // Smooth in-place progress update while busy so the bar animates cleanly without resetting
-  if (isBusy && el.aiConnectCard.dataset.busyProv === prov && $("ai-connect-progress-fill")) {
+  const modeKey = !isBusy ? "idle" : (awaitingCode ? `${prov}:code` : (deviceCode ? `${prov}:device` : `${prov}:prog`));
+
+  // Smooth in-place progress update while busy in progress mode (never steals focus from code input!)
+  if (isBusy && !awaitingCode && !deviceCode && el.aiConnectCard.dataset.busyMode === modeKey && $("ai-connect-progress-fill")) {
     const btnLbl = $("ai-connect-btn-label");
-    if (btnLbl) btnLbl.textContent = isDownloading ? "Setting up..." : "Connecting...";
+    if (btnLbl) btnLbl.textContent = verifyingCode ? "Verifying..." : (isDownloading ? "Setting up..." : "Connecting...");
     const stageEl = $("ai-connect-stage");
     if (stageEl) stageEl.textContent = stageText || `Connecting to ${meta.name}...`;
     const pctEl = $("ai-connect-pct");
@@ -615,12 +683,79 @@ function renderConnectCard(prov, meta, pState) {
     return;
   }
 
-  el.aiConnectCard.dataset.busyProv = isBusy ? prov : "";
+  // If already displaying code box for this provider and only authUrl/error refreshed, update cleanly without wiping typed text
+  if (awaitingCode && el.aiConnectCard.dataset.busyMode === modeKey && $("ai-code-input")) {
+    const linkEl = $("ai-auth-open-link");
+    if (linkEl && authUrl) {
+      linkEl.href = authUrl;
+      linkEl.style.display = "inline-flex";
+    }
+    const errEl = $("ai-code-err");
+    if (errEl) {
+      errEl.textContent = errText;
+      errEl.style.display = errText ? "block" : "none";
+    }
+    if (errText) {
+      const inp = $("ai-code-input");
+      if (inp) { inp.value = ""; inp.focus(); }
+    }
+    return;
+  }
+
+  el.aiConnectCard.dataset.busyMode = modeKey;
   const headline = pState.headline || `Connect ${meta.name}`;
   const desc = pState.description || `Sign in with your ${meta.fullName} account to connect to your personal ${meta.name}.`;
   const btnLabel = pState.buttonLabel || `Sign in with ${meta.name}`;
   const detectedHint = pState.accountEmail
     ? `<div style="font-size:11px;color:var(--text-dim);">Account detected on this PC: <strong>${escapeHtml(pState.accountEmail)}</strong></div>`
+    : "";
+
+  if (awaitingCode) {
+    const openLink = authUrl
+      ? `<a id="ai-auth-open-link" class="btn btn-sm" href="${escapeHtml(authUrl)}" target="_blank" rel="noopener" style="text-decoration:none;align-self:flex-start;">Open Sign-In Page &#8599;</a>`
+      : `<a id="ai-auth-open-link" class="btn btn-sm" href="#" target="_blank" rel="noopener" style="text-decoration:none;align-self:flex-start;display:none;">Open Sign-In Page &#8599;</a>`;
+
+    el.aiConnectCard.innerHTML = `
+      <div class="ai-connect-head">
+        <span class="llm-ico">${getLlmLogoSvg(prov, 20)}</span>
+        <span>Finish ${escapeHtml(meta.name)} Sign-In</span>
+      </div>
+      <div class="ai-code-box">
+        <div class="ai-code-step"><strong>1.</strong> Sign in with your ${escapeHtml(pState.accountLabel || meta.name)} in the browser tab that opened.</div>
+        ${openLink}
+        <div class="ai-code-step" style="margin-top:4px;"><strong>2.</strong> Copy the code shown in your browser and paste it here:</div>
+        <div class="ai-code-row">
+          <input id="ai-code-input" type="text" autocomplete="off" spellcheck="false" placeholder="Paste sign-in code..." />
+        </div>
+        <div style="display:flex;gap:6px;margin-top:2px;">
+          <button id="ai-code-submit" type="button" class="btn btn-primary" style="flex:1;justify-content:center;">Complete Sign-In</button>
+          <button id="ai-connect-cancel" type="button" class="btn">Cancel</button>
+        </div>
+        <div id="ai-code-err" style="font-size:11.5px;color:var(--red);line-height:1.4;display:${errText ? "block" : "none"};">${escapeHtml(errText)}</div>
+      </div>
+    `;
+
+    const codeInput = $("ai-code-input");
+    const submitBtn = $("ai-code-submit");
+    const cancelBtn = $("ai-connect-cancel");
+    const doSubmit = () => submitAccountSignInCode(prov, codeInput ? codeInput.value : "");
+    if (submitBtn) submitBtn.addEventListener("click", doSubmit);
+    if (codeInput) {
+      codeInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); doSubmit(); }
+      });
+      setTimeout(() => codeInput.focus(), 40);
+    }
+    if (cancelBtn) cancelBtn.addEventListener("click", () => cancelAccountSignIn(prov));
+    return;
+  }
+
+  const deviceBlock = deviceCode
+    ? `<div class="ai-code-box">
+        <div class="ai-code-step">Enter this one-time code in the browser tab that opened:</div>
+        <div class="ai-device-code">${escapeHtml(deviceCode)}</div>
+        ${authUrl ? `<a class="btn btn-sm" href="${escapeHtml(authUrl)}" target="_blank" rel="noopener" style="text-decoration:none;align-self:flex-start;">Open Sign-In Page &#8599;</a>` : ""}
+      </div>`
     : "";
 
   const progressBlock = isBusy
@@ -632,7 +767,11 @@ function renderConnectCard(prov, meta, pState) {
         <div class="progress-track progress-track-sm">
           <div id="ai-connect-progress-fill" class="progress-fill${isIndet ? " indeterminate" : ""}" style="${isIndet ? "" : `width:${pct}%;`}"></div>
         </div>
-        <div id="ai-connect-detail" class="ai-progress-hint">${escapeHtml(detailText)}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div id="ai-connect-detail" class="ai-progress-hint">${escapeHtml(detailText)}</div>
+          <button id="ai-connect-cancel" type="button" class="btn btn-sm btn-ghost" style="flex-shrink:0;">Cancel</button>
+        </div>
+        ${authUrl && !deviceCode ? `<a class="ai-link" href="${escapeHtml(authUrl)}" target="_blank" rel="noopener">Open sign-in page in browser &#8599;</a>` : ""}
       </div>`
     : `<div class="ai-progress-hint">First-time setup &amp; connecting can take a while.</div>`;
 
@@ -644,8 +783,9 @@ function renderConnectCard(prov, meta, pState) {
     <div class="ai-connect-sub">${escapeHtml(desc)}</div>
     ${detectedHint}
     <button id="inline-account-signin" type="button" class="btn btn-primary" style="width:100%;justify-content:center;padding:8px 12px;" ${isBusy ? "disabled" : ""}>
-      ${isBusy ? `<span class="spin" style="margin-right:6px;"></span><span id="ai-connect-btn-label">${isDownloading ? "Setting up..." : "Connecting..."}</span>` : `<span class="llm-ico">${getLlmLogoSvg(prov, 14)}</span><span>${escapeHtml(btnLabel)}</span>`}
+      ${isBusy ? `<span class="spin" style="margin-right:6px;"></span><span id="ai-connect-btn-label">${verifyingCode ? "Verifying..." : (isDownloading ? "Setting up..." : "Connecting...")}</span>` : `<span class="llm-ico">${getLlmLogoSvg(prov, 14)}</span><span>${escapeHtml(btnLabel)}</span>`}
     </button>
+    ${deviceBlock}
     ${progressBlock}
     ${errText ? `<div style="font-size:11.5px;color:var(--red);line-height:1.4;">${escapeHtml(errText)}</div>` : ""}
   `;
@@ -653,6 +793,10 @@ function renderConnectCard(prov, meta, pState) {
   const signBtn = $("inline-account-signin");
   if (signBtn) {
     signBtn.addEventListener("click", () => startAccountSignIn(prov));
+  }
+  const cancelBtn = $("ai-connect-cancel");
+  if (cancelBtn) {
+    cancelBtn.addEventListener("click", () => cancelAccountSignIn(prov));
   }
 }
 

@@ -141,6 +141,22 @@ class TestHttpApiAndSecurity(unittest.TestCase):
         self.assertFalse(cons_data.get("ok"))
         self.assertIn("installer", cons_data)
 
+        # In-app code submit & cancel routes enforce CSRF and validate active session cleanly
+        st_code_csrf, _, _ = self._req("POST", "/api/ai/connect/code", body={"provider": "gemini", "code": "abc"})
+        self.assertEqual(st_code_csrf, 403)
+        st_code_none, _, _ = self._req(
+            "POST", "/api/ai/connect/code",
+            body={"provider": "gemini", "code": "abc"},
+            headers=self._csrf_headers(),
+        )
+        self.assertEqual(st_code_none, 400)
+        st_cancel_ok, _, _ = self._req(
+            "POST", "/api/ai/connect/cancel",
+            body={"provider": "gemini"},
+            headers=self._csrf_headers(),
+        )
+        self.assertEqual(st_cancel_ok, 200)
+
     def test_gdrive_callback_blocks_reflected_xss_and_csrf(self):
         st, _, raw = self._req("GET", "/api/gdrive/callback?error=%3Cscript%3Ealert(1)%3C/script%3E")
         self.assertEqual(st, 200)

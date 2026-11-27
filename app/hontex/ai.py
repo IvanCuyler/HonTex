@@ -25,6 +25,7 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+from . import pty_auth as pty_auth_mod
 from .security import (
     hidden_subprocess_kwargs,
     sanitize_diagnostic_text,
@@ -736,14 +737,16 @@ def mark_account_connected(config_path, provider, connected):
     return cfg
 
 
-def connect_account_flow(provider, config_path, on_progress=None, allow_install=False):
-    """Single-click account sign-in: downloads connector with live progress only if user consented, checks session, or opens OAuth."""
+def connect_account_flow(provider, config_path, on_progress=None, allow_install=False, on_session_created=None):
+    """Single-click 100% in-app account sign-in (zero PowerShell/Terminal windows for all providers)."""
     prov = normalize_provider_id(provider)
     spec = CLI_SPECS.get(prov)
     if not spec:
         raise ValueError("Unsupported AI provider: {}".format(provider))
 
-    def _emit(stage, running=True, connected=False, error="", percent=0, detail="", downloading=False, indeterminate=False):
+    def _emit(stage, running=True, connected=False, error="", percent=0, detail="",
+              downloading=False, indeterminate=False, awaiting_code=False,
+              auth_url="", device_code="", verifying_code=False):
         if on_progress:
             on_progress({
                 "provider": prov,
@@ -752,6 +755,10 @@ def connect_account_flow(provider, config_path, on_progress=None, allow_install=
                 "percent": percent,
                 "downloading": downloading,
                 "indeterminate": indeterminate,
+                "awaitingCode": awaiting_code,
+                "authUrl": auth_url,
+                "deviceCode": device_code,
+                "verifyingCode": verifying_code,
                 "running": running,
                 "connected": connected,
                 "error": error,
@@ -804,12 +811,30 @@ def connect_account_flow(provider, config_path, on_progress=None, allow_install=
         )
 
     sub_kwargs = hidden_subprocess_kwargs()
-    term_name = "PowerShell" if platform.system() == "Windows" else "Terminal"
-    term_hint = "Finish signing in in the {} window that opened — if prompted with a code, paste it into {} and press Enter.".format(
-        term_name, term_name
-    )
+    env = _enriched_cli_env()
 
-    # Fast check: if this PC is already signed in (e.g. Google/Antigravity session), connect instantly!
+    def _probe_auth_ready(timeout_sec=10):
+        auth_check = list(spec.get("authCheckArgs") or [])
+        if auth_check:
+            try:
+                chk = subprocess.run(
+                    [exe] + auth_check,
+                    stdin=subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    encoding="utf-8",
+                    errors="replace",
+                    env=env,
+                    timeout=timeout_sec,
+                    **sub_kwargs,
+                )
+                if chk.returncode == 0 and (chk.stdout or "").strip() and not AUTH_ERROR_PATTERN.search(chk.stdout or ""):
+                    return True
+            except Exception:
+                return False
+        return has_local_account_credentials(prov)
+
+    # Fast check: if this PC is already signed in (e.g. Google/Antigravity keyring), connect instantly!
     # Skip slow probe on a brand-new install with no local credentials so the user isn't stuck waiting.
     auth_check = list(spec.get("authCheckArgs") or [])
     has_existing_hint = has_local_account_credentials(prov) or bool(get_account_identity(prov).get("email"))
@@ -820,62 +845,31 @@ def connect_account_flow(provider, config_path, on_progress=None, allow_install=
             detail="First-time load/connecting can take a while.",
             indeterminate=True,
         )
-        try:
-            chk = subprocess.run(
-                [exe] + auth_check,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                encoding="utf-8",
-                errors="replace",
-                timeout=15,
-                **sub_kwargs,
-            )
-            if chk.returncode == 0 and (chk.stdout or "").strip() and not AUTH_ERROR_PATTERN.search(chk.stdout or ""):
-                mark_account_connected(config_path, prov, True)
-                _emit("Connected to your {}!".format(spec["accountLabel"]), running=False, connected=True, percent=100)
-                return {"ok": True, "provider": prov, "connected": True}
-        except Exception:
-            pass
-
-    _emit(
-        "Opening sign-in for your {}...".format(spec["accountLabel"]),
-        percent=92,
-        detail=term_hint if not spec.get("headlessOAuth") else "Complete sign-in in the browser window that opens. First-time connection can take a moment.",
-        indeterminate=True,
-    )
-    if spec.get("headlessOAuth"):
-        cmd = [exe] + list(spec.get("loginArgs") or [])
-        t0 = time.time()
-        proc = subprocess.run(
-            cmd,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            encoding="utf-8",
-            errors="replace",
-            timeout=180,
-            **sub_kwargs,
-        )
-        out = sanitize_diagnostic_text((proc.stdout or "").strip(), 400)
-        if proc.returncode == 0:
+        if _probe_auth_ready(timeout_sec=15):
             mark_account_connected(config_path, prov, True)
             _emit("Connected to your {}!".format(spec["accountLabel"]), running=False, connected=True, percent=100)
             return {"ok": True, "provider": prov, "connected": True}
-        if (time.time() - t0) < 3.0 and re.search(r"(unknown command|unrecognized|tty|interactive)", out, re.I):
-            launch_cli_login(prov)
-            mark_account_connected(config_path, prov, True)
-            _emit(term_hint, running=False, connected=True, percent=100)
-            return {"ok": True, "provider": prov, "connected": True}
-        raise AIProviderError(
-            "Sign-in did not complete ({}). Please try again.".format(out or "cancelled"),
-            kind="auth", auth_required=True,
-        )
 
-    launch_cli_login(prov)
-    mark_account_connected(config_path, prov, True)
-    _emit(term_hint, running=False, connected=True, percent=100)
-    return {"ok": True, "provider": prov, "connected": True}
+    # Run interactive OAuth completely hidden inside HonTex's cross-platform PTY (zero terminal popups!)
+    sess = pty_auth_mod.InAppAuthSession(
+        provider=prov,
+        exe_path=exe,
+        spec=spec,
+        env=env,
+        on_progress=on_progress,
+        verify_fn=lambda: _probe_auth_ready(timeout_sec=8),
+    )
+    if on_session_created:
+        on_session_created(sess)
+
+    ok = sess.run(timeout=240)
+    if ok:
+        mark_account_connected(config_path, prov, True)
+        _emit("Connected to your {}!".format(spec["accountLabel"]), running=False, connected=True, percent=100)
+        return {"ok": True, "provider": prov, "connected": True}
+
+    _emit("Sign-in cancelled.", running=False, connected=False, percent=0)
+    return {"ok": False, "provider": prov, "connected": False, "cancelled": True}
 
 
 def disconnect_account(provider, config_path, clear_api_key=False):

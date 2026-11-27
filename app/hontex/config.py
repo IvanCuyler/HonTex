@@ -21,7 +21,7 @@ try:
         VERSION,
     )
 except Exception:
-    VERSION = "1.0.2"
+    VERSION = "1.0.3"
     APP_NAME = "HonTex"
     GITHUB_REPO = "IvanCuyler/HonTex"
     RELEASES_API_URL = "https://api.github.com/repos/IvanCuyler/HonTex/releases/latest"

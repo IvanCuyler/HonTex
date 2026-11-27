@@ -49,6 +49,7 @@ class HonTexApp:
         self._live_gemini_models = None
         self._live_gemini_models_probed = False
         self._ai_connect_states = {}
+        self._ai_auth_sessions = {}
 
         self.gdrive = gdrive_mod.GoogleDriveConnector(self.paths["gdrive_config"])
         self.maintenance = MaintenanceService(
@@ -70,6 +71,12 @@ class HonTexApp:
 
     def close(self):
         self._stop_watcher.set()
+        for sess in list(self._ai_auth_sessions.values()):
+            try:
+                sess.cancel()
+            except Exception:
+                pass
+        self._ai_auth_sessions.clear()
         try:
             self._session_mgr.close()
         except Exception:
@@ -617,6 +624,11 @@ class HonTexApp:
                 "connectPercent": int(conn_st.get("percent") or 0),
                 "connectDownloading": bool(conn_st.get("downloading")),
                 "connectIndeterminate": bool(conn_st.get("indeterminate")),
+                "connectAwaitingCode": bool(conn_st.get("awaitingCode")),
+                "connectAuthUrl": conn_st.get("authUrl", ""),
+                "connectDeviceCode": conn_st.get("deviceCode", ""),
+                "connectVerifyingCode": bool(conn_st.get("verifyingCode")),
+                "connectError": conn_st.get("error", ""),
                 "cliInstalled": bool(cli_path),
                 "installerName": spec.get("installerName", spec["displayName"]),
                 "installerSummary": spec.get("installerSummary", ""),
@@ -788,9 +800,24 @@ class HonTexApp:
             self._ai_connect_states[prov] = dict(st)
             self.broadcast_sse({"type": "ai-connect-progress", **st})
 
+        old_sess = self._ai_auth_sessions.pop(prov, None)
+        if old_sess:
+            try:
+                old_sess.cancel()
+            except Exception:
+                pass
+
+        def _on_sess(sess):
+            self._ai_auth_sessions[prov] = sess
+
         def _worker():
             try:
-                ai_mod.connect_account_flow(prov, self.paths["ai_config"], on_progress=_on_progress, allow_install=allow_install)
+                ai_mod.connect_account_flow(
+                    prov, self.paths["ai_config"],
+                    on_progress=_on_progress,
+                    allow_install=allow_install,
+                    on_session_created=_on_sess,
+                )
             except Exception as exc:
                 err_st = {
                     "provider": prov,
@@ -801,13 +828,54 @@ class HonTexApp:
                     "percent": 0,
                     "downloading": False,
                     "indeterminate": False,
+                    "awaitingCode": False,
+                    "authUrl": "",
+                    "deviceCode": "",
+                    "verifyingCode": False,
                     "error": str(exc),
                 }
                 self._ai_connect_states[prov] = err_st
                 self.broadcast_sse({"type": "ai-connect-progress", **err_st})
+            finally:
+                self._ai_auth_sessions.pop(prov, None)
 
         threading.Thread(target=_worker, daemon=True).start()
         return {"ok": True, **init_state}
+
+    def submit_ai_connect_code(self, provider, code):
+        prov = ai_mod.normalize_provider_id(provider)
+        sess = self._ai_auth_sessions.get(prov)
+        if not sess:
+            raise ValueError("No active sign-in waiting for a code. Click Sign In to start again.")
+        return sess.submit_code(code)
+
+    def cancel_ai_connect(self, provider):
+        prov = ai_mod.normalize_provider_id(provider)
+        sess = self._ai_auth_sessions.pop(prov, None)
+        if sess:
+            try:
+                sess.cancel()
+            except Exception:
+                pass
+        self._ai_connect_states.pop(prov, None)
+        self.broadcast_sse({
+            "type": "ai-connect-progress",
+            "provider": prov,
+            "running": False,
+            "connected": False,
+            "cancelled": True,
+            "stage": "",
+            "detail": "",
+            "percent": 0,
+            "downloading": False,
+            "indeterminate": False,
+            "awaitingCode": False,
+            "authUrl": "",
+            "deviceCode": "",
+            "verifyingCode": False,
+            "error": "",
+        })
+        return {"ok": True, "provider": prov, "cancelled": True}
 
     def disconnect_ai_account(self, provider, clear_api_key=False):
         res = ai_mod.disconnect_account(provider, self.paths["ai_config"], clear_api_key=clear_api_key)

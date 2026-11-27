@@ -426,6 +426,10 @@ def make_handler(app):
                     return self._send_json(app.ai_test(body.get("provider"), model=body.get("model")))
                 if path == "/api/ai/connect":
                     return self._send_json(app.start_ai_connect(body.get("provider", ""), allow_install=bool(body.get("allowInstall", False))))
+                if path == "/api/ai/connect/code":
+                    return self._send_json(app.submit_ai_connect_code(body.get("provider", ""), body.get("code", "")))
+                if path == "/api/ai/connect/cancel":
+                    return self._send_json(app.cancel_ai_connect(body.get("provider", "")))
                 if path == "/api/ai/disconnect":
                     return self._send_json(app.disconnect_ai_account(body.get("provider", ""), clear_api_key=bool(body.get("clearApiKey", False))))
                 if path == "/api/ai/cli/install":

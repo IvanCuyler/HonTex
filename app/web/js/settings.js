@@ -16,7 +16,7 @@ import {
   state,
 } from "./state.js";
 import { compileProject } from "./preview.js";
-import { applyAiConfigUI, startAccountSignIn } from "./ai.js";
+import { applyAiConfigUI, cancelAccountSignIn, startAccountSignIn, submitAccountSignInCode } from "./ai.js";
 import { openStorageModal } from "./storage.js";
 
 const VALID_THEMES = new Set(["dark", "midnight", "light"]);
@@ -209,8 +209,28 @@ export async function loadAccountsUI() {
     const activePill = isActiveInChat ? `<span class="account-pill active-chat">Active</span>` : "";
     const pct = Math.max(0, Math.min(100, Number(st.connectPercent || 0)));
     const isIndet = isConnecting && (!!st.connectIndeterminate || (!st.connectDownloading && pct <= 10));
-    const connectProgHtml = isConnecting
-      ? `<div class="ai-progress-wrap" data-acct-progress="${pid}">
+    const safeAuthUrl = (st.connectAuthUrl && isSafeHttpUrl(st.connectAuthUrl)) ? st.connectAuthUrl : "";
+    const connectErr = st.connectError || "";
+    let connectProgHtml = "";
+    if (isConnecting && st.connectAwaitingCode) {
+      connectProgHtml = `
+        <div class="ai-code-box" data-acct-codebox="${pid}">
+          <div class="ai-code-step"><strong>1.</strong> Sign in in the browser window that opened. <a class="ai-link" data-acct-auth-link="${pid}" href="${safeAuthUrl ? escapeHtml(safeAuthUrl) : "#"}" target="_blank" rel="noopener" style="display:${safeAuthUrl ? "inline" : "none"};">Open Sign-In Page &#8599;</a></div>
+          <div class="ai-code-step"><strong>2.</strong> Paste the code from your browser here:</div>
+          <div class="ai-code-row">
+            <input type="text" data-acct-code-input="${pid}" autocomplete="off" spellcheck="false" placeholder="Paste sign-in code..." />
+            <button type="button" class="btn btn-sm btn-primary" data-acct-code-submit="${pid}">Complete Sign-In</button>
+            <button type="button" class="btn btn-sm" data-acct-cancel="${pid}">Cancel</button>
+          </div>
+          <div data-acct-code-err="${pid}" style="font-size:11.5px;color:var(--red);line-height:1.4;display:${connectErr ? "block" : "none"};">${escapeHtml(connectErr)}</div>
+        </div>`;
+    } else if (isConnecting) {
+      const devHtml = st.connectDeviceCode
+        ? `<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><span style="font-size:11.5px;color:var(--text-muted);">Code:</span><span class="ai-device-code" style="padding:3px 9px;font-size:13px;">${escapeHtml(st.connectDeviceCode)}</span>${safeAuthUrl ? `<a class="ai-link" href="${escapeHtml(safeAuthUrl)}" target="_blank" rel="noopener">Open Sign-In Page &#8599;</a>` : ""}</div>`
+        : "";
+      connectProgHtml = `
+        <div class="ai-progress-wrap" data-acct-progress="${pid}">
+          ${devHtml}
           <div class="ai-progress-row">
             <span data-acct-stage="${pid}">${escapeHtml(st.connectStage || `Connecting to ${meta.name}...`)}</span>
             <span data-acct-pct="${pid}" class="ai-progress-pct">${(!isIndet && pct > 0) ? `${pct}%` : ""}</span>
@@ -218,9 +238,12 @@ export async function loadAccountsUI() {
           <div class="progress-track progress-track-sm">
             <div data-acct-fill="${pid}" class="progress-fill${isIndet ? " indeterminate" : ""}" style="${isIndet ? "" : `width:${pct}%;`}"></div>
           </div>
-          <div data-acct-detail="${pid}" class="ai-progress-hint">${escapeHtml(st.connectDetail || "First-time load/connecting can take a while.")}</div>
-        </div>`
-      : "";
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div data-acct-detail="${pid}" class="ai-progress-hint">${escapeHtml(st.connectDetail || "First-time load/connecting can take a while.")}</div>
+            <button type="button" class="btn btn-sm btn-ghost" data-acct-cancel="${pid}">Cancel</button>
+          </div>
+        </div>`;
+    }
 
     cards.push(`
       <div class="account-card" data-acct-card="${pid}">
@@ -320,6 +343,27 @@ export async function loadAccountsUI() {
       loadAccountsUI();
     });
   });
+  listEl.querySelectorAll("[data-acct-code-submit]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const pid = btn.dataset.acctCodeSubmit;
+      const inp = listEl.querySelector(`[data-acct-code-input="${pid}"]`);
+      if (inp) await submitAccountSignInCode(pid, inp.value);
+    });
+  });
+  listEl.querySelectorAll("[data-acct-code-input]").forEach((inp) => {
+    inp.addEventListener("keydown", async (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        await submitAccountSignInCode(inp.dataset.acctCodeInput, inp.value);
+      }
+    });
+  });
+  listEl.querySelectorAll("[data-acct-cancel]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      await cancelAccountSignIn(btn.dataset.acctCancel);
+      loadAccountsUI();
+    });
+  });
   listEl.querySelectorAll("[data-acct-test]").forEach((btn) => {
     btn.addEventListener("click", () => testSingleAccount(btn.dataset.acctTest, btn));
   });
@@ -368,19 +412,39 @@ export function refreshAccountsIfVisible(progressMsg = null) {
   if (!el.settingsModal.classList.contains("visible") || $("settab-accounts").style.display === "none") return;
   if (progressMsg && progressMsg.running && progressMsg.provider) {
     const pid = progressMsg.provider;
-    const fill = document.querySelector(`[data-acct-fill="${pid}"]`);
-    if (fill) {
-      const pct = Math.max(0, Math.min(100, Number(progressMsg.percent || 0)));
-      const isIndet = !!progressMsg.indeterminate || (!progressMsg.downloading && pct <= 10);
-      fill.classList.toggle("indeterminate", isIndet);
-      fill.style.width = isIndet ? "" : `${pct}%`;
-      const stEl = document.querySelector(`[data-acct-stage="${pid}"]`);
-      if (stEl && progressMsg.stage) stEl.textContent = progressMsg.stage;
-      const pctEl = document.querySelector(`[data-acct-pct="${pid}"]`);
-      if (pctEl) pctEl.textContent = (!isIndet && pct > 0) ? `${pct}%` : "";
-      const detEl = document.querySelector(`[data-acct-detail="${pid}"]`);
-      if (detEl) detEl.textContent = progressMsg.detail || "First-time load/connecting can take a while.";
+    // Never blow away an active code input while the user is typing; update link/error in-place
+    if (progressMsg.awaitingCode && document.querySelector(`[data-acct-codebox="${pid}"]`)) {
+      const linkEl = document.querySelector(`[data-acct-auth-link="${pid}"]`);
+      if (linkEl && progressMsg.authUrl && isSafeHttpUrl(progressMsg.authUrl)) {
+        linkEl.href = progressMsg.authUrl;
+        linkEl.style.display = "inline";
+      }
+      const errEl = document.querySelector(`[data-acct-code-err="${pid}"]`);
+      if (errEl) {
+        errEl.textContent = progressMsg.error || "";
+        errEl.style.display = progressMsg.error ? "block" : "none";
+      }
+      if (progressMsg.error) {
+        const inp = document.querySelector(`[data-acct-code-input="${pid}"]`);
+        if (inp) { inp.value = ""; inp.focus(); }
+      }
       return;
+    }
+    if (!progressMsg.awaitingCode && !progressMsg.deviceCode) {
+      const fill = document.querySelector(`[data-acct-fill="${pid}"]`);
+      if (fill) {
+        const pct = Math.max(0, Math.min(100, Number(progressMsg.percent || 0)));
+        const isIndet = !!progressMsg.indeterminate || (!progressMsg.downloading && pct <= 10);
+        fill.classList.toggle("indeterminate", isIndet);
+        fill.style.width = isIndet ? "" : `${pct}%`;
+        const stEl = document.querySelector(`[data-acct-stage="${pid}"]`);
+        if (stEl && progressMsg.stage) stEl.textContent = progressMsg.stage;
+        const pctEl = document.querySelector(`[data-acct-pct="${pid}"]`);
+        if (pctEl) pctEl.textContent = (!isIndet && pct > 0) ? `${pct}%` : "";
+        const detEl = document.querySelector(`[data-acct-detail="${pid}"]`);
+        if (detEl) detEl.textContent = progressMsg.detail || "First-time load/connecting can take a while.";
+        return;
+      }
     }
   }
   loadAccountsUI();

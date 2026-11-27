@@ -1652,6 +1652,58 @@ select option, select optgroup {
   overflow-x: auto;
   white-space: nowrap;
 }
+.ai-code-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 10px;
+  background: var(--bg);
+  border: 1px solid var(--border-strong);
+}
+.ai-code-step {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}
+.ai-code-step strong {
+  color: var(--text);
+}
+.ai-code-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.ai-code-row input {
+  flex: 1;
+  min-width: 150px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  padding: 7px 10px;
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 12px;
+  outline: none;
+}
+.ai-code-row input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.ai-device-code {
+  font-family: var(--mono);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  padding: 6px 12px;
+  align-self: flex-start;
+  user-select: all;
+}
 
 .ai-connect-pinned {
   margin: 10px 12px 0;

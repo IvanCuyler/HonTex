@@ -216,12 +216,35 @@ class TestSubscriptionClisAndSmartContext(unittest.TestCase):
             ai_mod.launch_cli_login("evil-provider")
 
     def test_connect_and_disconnect_account_flow(self):
+        class _FakePty:
+            def __init__(self, cmd, env=None, cols=1000, rows=40):
+                self.cmd = cmd
+                self.closed = False
+                self._exited = False
+                self._chunks = [b"Opening browser... https://claude.ai/oauth/authorize?code=1\nLogged in\n"]
+
+            def read_available(self, timeout=0.05):
+                if self._chunks:
+                    return self._chunks.pop(0)
+                self._exited = True
+                return b""
+
+            def write(self, data):
+                return True
+
+            def poll(self):
+                return 0 if self._exited else None
+
+            def close(self):
+                self.closed = True
+
         with tempfile.TemporaryDirectory() as td:
             cfg_p = Path(td) / "ai.json"
             stages = []
-            fake_done = mock.Mock(returncode=0, stdout="Logged in")
+            fake_done = mock.Mock(returncode=0, stdout="Logged out")
             with mock.patch.object(ai_mod, "find_cli_executable", return_value="/usr/local/bin/claude"), \
-                 mock.patch("subprocess.run", return_value=fake_done):
+                 mock.patch.object(ai_mod.pty_auth_mod, "HiddenPtyProcess", _FakePty), \
+                 mock.patch("webbrowser.open"):
                 res = ai_mod.connect_account_flow("claude", cfg_p, on_progress=lambda s: stages.append(s))
             self.assertTrue(res["connected"])
             self.assertTrue(stages[-1]["connected"])
@@ -239,7 +262,7 @@ class TestSubscriptionClisAndSmartContext(unittest.TestCase):
                 self.assertNotIn("cli", spec["headline"].lower())
                 self.assertNotIn("cli", spec["description"].lower())
 
-    def test_first_time_install_streams_progress_and_skips_redundant_auth_probe(self):
+    def test_first_time_install_streams_progress_and_in_app_code_auth(self):
         class _FakeInstallProc:
             def __init__(self, chunks):
                 self._buf = io.BytesIO(b"".join(chunks))
@@ -258,7 +281,7 @@ class TestSubscriptionClisAndSmartContext(unittest.TestCase):
             def kill(self):
                 self._done = True
 
-        # 1. install_ai_cli parses % transfer + extract + finish milestones cleanly across providers
+        # 1. install_ai_cli parses % transfer + extract + finish milestones cleanly
         events = []
         fake_inst = _FakeInstallProc([
             b"Downloading archive...\n",
@@ -276,7 +299,43 @@ class TestSubscriptionClisAndSmartContext(unittest.TestCase):
         self.assertGreaterEqual(pcts[-1], 80)
         self.assertTrue(all(e["downloading"] for e in events))
 
-        # 2. connect_account_flow refuses silent install without consent, then installs with allow_install=True and skips slow auth probe
+        # 2. connect_account_flow refuses silent install without consent, then runs 100% in-app PTY OAuth code flow
+        class _FakeAgyOAuthPty:
+            def __init__(self, cmd, env=None, cols=1000, rows=40):
+                self.cmd = cmd
+                self.env = env or {}
+                self.written = []
+                self.closed = False
+                self._stage = 0
+                self._q = [b"Welcome to the Antigravity CLI.\nSelect login method:\n > 1. Google OAuth\n"]
+
+            def read_available(self, timeout=0.05):
+                if self._q:
+                    return self._q.pop(0)
+                return b""
+
+            def write(self, data):
+                txt = data.decode("utf-8") if isinstance(data, bytes) else data
+                self.written.append(txt)
+                if self._stage == 0 and txt == "\r":
+                    self._stage = 1
+                    self._q.append(
+                        b"Open the URL below in your browser:\n"
+                        b"https://accounts.google.com/o/oauth2/auth?client_id=test&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback\n"
+                        b"After authenticating, copy the code displayed in the browser and paste it below:\n"
+                        b"authorization code...\n"
+                    )
+                elif self._stage == 1 and "GOOD_CODE_999" in txt:
+                    self._stage = 2
+                    self._q.append(b"Signing in...\nWelcome to Antigravity CLI!\nChoose your color scheme:\n")
+                return True
+
+            def poll(self):
+                return None
+
+            def close(self):
+                self.closed = True
+
         with tempfile.TemporaryDirectory() as td:
             cfg_p = Path(td) / "ai.json"
             with mock.patch.object(ai_mod, "find_cli_executable", return_value=None), \
@@ -287,17 +346,32 @@ class TestSubscriptionClisAndSmartContext(unittest.TestCase):
                 blocked_inst.assert_not_called()
 
             flow_events = []
+            sess_holder = {}
+            opened_urls = []
+
+            def _on_prog(ev):
+                flow_events.append(ev)
+                if ev.get("awaitingCode") and "submitted" not in sess_holder:
+                    sess_holder["submitted"] = True
+                    sess_holder["sess"].submit_code("GOOD_CODE_999")
+
             with mock.patch.object(ai_mod, "find_cli_executable", side_effect=[None, "/usr/local/bin/agy"]), \
                  mock.patch.object(ai_mod, "install_ai_cli", return_value={"ok": True, "installed": True, "cliPath": "/usr/local/bin/agy"}), \
                  mock.patch.object(ai_mod, "has_local_account_credentials", return_value=False), \
                  mock.patch.object(ai_mod, "get_account_identity", return_value={"email": "", "name": "", "plan": "", "method": ""}), \
-                 mock.patch.object(ai_mod, "launch_cli_login", return_value={"ok": True}) as login_mock, \
+                 mock.patch.object(ai_mod.pty_auth_mod, "HiddenPtyProcess", _FakeAgyOAuthPty), \
+                 mock.patch("webbrowser.open", side_effect=opened_urls.append), \
                  mock.patch("subprocess.run") as sub_run_mock:
-                out = ai_mod.connect_account_flow("gemini", cfg_p, on_progress=flow_events.append, allow_install=True)
+                out = ai_mod.connect_account_flow(
+                    "gemini", cfg_p,
+                    on_progress=_on_prog,
+                    allow_install=True,
+                    on_session_created=lambda s: sess_holder.__setitem__("sess", s),
+                )
             self.assertTrue(out["connected"])
-            login_mock.assert_called_once_with("gemini")
-            sub_run_mock.assert_not_called()  # Skipped redundant 15-25s authCheckArgs probe on brand-new install!
-            self.assertTrue(any(e.get("downloading") for e in flow_events))
+            sub_run_mock.assert_not_called()  # Skipped redundant auth probe AND never opened PowerShell/Terminal!
+            self.assertTrue(opened_urls and opened_urls[0].startswith("https://accounts.google.com/o/oauth2/auth"))
+            self.assertTrue(any(e.get("awaitingCode") for e in flow_events))
             self.assertEqual(flow_events[-1]["percent"], 100)
 
 
