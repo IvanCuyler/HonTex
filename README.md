@@ -4,6 +4,8 @@ A local LaTeX editor and compiler for Windows, macOS, and Linux. Built as a ligh
 
 The core application has no third-party runtime dependencies: the backend uses the Python 3 standard library and the frontend is vanilla HTML, CSS, and ES modules, wrapped in a native WebView2 shell on Windows.
 
+![HonTex editor and PDF preview](docs/screenshot.png)
+
 ## Install
 
 - **Windows:** Download `HonTex-Setup-v1.0.3-Windows.exe` from [Releases](https://github.com/IvanCuyler/HonTex/releases/latest). Bundles an embedded Python 3.12 runtime and installs per-user without admin rights.
