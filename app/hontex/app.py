@@ -1,13 +1,17 @@
 """Core HonTexApp coordinator: projects, files, snapshots, live disk watcher, and service facade."""
 
+import base64
 import difflib
+import io
 import json
 import mimetypes
 import os
 import queue
 import shutil
+import tempfile
 import threading
 import time
+import zipfile
 from pathlib import Path
 
 from . import ai as ai_mod
@@ -16,12 +20,14 @@ from . import tex as tex_mod
 from .config import (
     IGNORED_DIRS,
     LATEX_SOURCE_EXTS,
+    MAX_UPDATE_ZIP_BYTES,
+    MAX_UPLOAD_DECODED_BYTES,
     SNAP_DIR_NAME,
     TEMPLATES,
     get_data_paths,
 )
 from .maintenance import MaintenanceService
-from .security import is_text_file, safe_resolve, sha256_bytes, slugify, validate_tex_engine, validate_tex_main_file
+from .security import is_text_file, safe_extract_zip, safe_resolve, sha256_bytes, slugify, validate_tex_engine, validate_tex_main_file
 
 
 class HonTexApp:
@@ -357,6 +363,107 @@ class HonTexApp:
             self._save_config()
             self._init_file_baselines()
         return proj
+
+    def import_project_from_zip(self, name, zip_bytes, filename="project.zip"):
+        if not zip_bytes:
+            raise ValueError("Empty zip archive")
+        if len(zip_bytes) > MAX_UPLOAD_DECODED_BYTES:
+            raise ValueError("Zip archive exceeds maximum allowed size (25 MB)")
+
+        raw_name = (name or "").strip()
+        if not raw_name:
+            raw_name = Path(filename or "Imported Project").stem.strip() or "Imported Project"
+
+        base_slug = slugify(raw_name)
+        with self.lock:
+            pid, idx = base_slug, 2
+            while pid in self.projects or (self.paths["projects"] / pid).exists():
+                pid = "{}-{}".format(base_slug, idx)
+                idx += 1
+
+        proj_dir = self.paths["projects"] / pid
+        stage_dir = Path(tempfile.mkdtemp(prefix="hontex_zip_import_"))
+        try:
+            try:
+                with zipfile.ZipFile(io.BytesIO(zip_bytes), "r") as zf:
+                    safe_extract_zip(zf, stage_dir, max_bytes=MAX_UPDATE_ZIP_BYTES)
+            except zipfile.BadZipFile:
+                raise ValueError("Selected file is not a valid .zip archive")
+
+            macosx = stage_dir / "__MACOSX"
+            if macosx.exists():
+                shutil.rmtree(str(macosx), ignore_errors=True)
+
+            # Unwrap a single top-level wrapper folder (common in Overleaf/GitHub exports)
+            entries = [e for e in stage_dir.iterdir() if e.name not in (".DS_Store", "Thumbs.db")]
+            src_root = entries[0] if (len(entries) == 1 and entries[0].is_dir()) else stage_dir
+
+            proj_dir.mkdir(parents=True, exist_ok=True)
+            file_count = 0
+            for item in src_root.iterdir():
+                if item.name in IGNORED_DIRS or item.name in (".DS_Store", "Thumbs.db", "__MACOSX"):
+                    continue
+                dst = proj_dir / item.name
+                if item.is_dir():
+                    shutil.copytree(str(item), str(dst), dirs_exist_ok=True)
+                else:
+                    shutil.copy2(str(item), str(dst))
+            for _ in proj_dir.rglob("*"):
+                if _.is_file():
+                    file_count += 1
+
+            if file_count == 0:
+                shutil.rmtree(str(proj_dir), ignore_errors=True)
+                raise ValueError("Zip archive contains no files")
+
+            # Detect main .tex file (prefer standard names or \documentclass at root, then nested)
+            root_tex = sorted(proj_dir.glob("*.tex"))
+            all_tex = sorted(proj_dir.rglob("*.tex"))
+            main_file = "main.tex"
+            if root_tex:
+                main_file = root_tex[0].name
+                for tf in root_tex:
+                    if tf.name.lower() in ("main.tex", "cv.tex", "paper.tex", "thesis.tex", "report.tex"):
+                        main_file = tf.name
+                        break
+                else:
+                    for tf in root_tex:
+                        try:
+                            if "\\documentclass" in tf.read_text(encoding="utf-8", errors="replace")[:4000]:
+                                main_file = tf.name
+                                break
+                        except OSError:
+                            pass
+            elif all_tex:
+                main_file = all_tex[0].relative_to(proj_dir).as_posix()
+                for tf in all_tex:
+                    try:
+                        if "\\documentclass" in tf.read_text(encoding="utf-8", errors="replace")[:4000]:
+                            main_file = tf.relative_to(proj_dir).as_posix()
+                            break
+                    except OSError:
+                        pass
+
+            proj = {
+                "id": pid,
+                "name": raw_name,
+                "path": str(proj_dir.resolve()),
+                "mainFile": main_file,
+                "engine": "pdflatex",
+                "autoCompile": False,
+            }
+            with self.lock:
+                self.projects[pid] = proj
+                self.active_project_id = pid
+                self._save_config()
+                self._init_file_baselines()
+            return proj, file_count
+        except Exception:
+            if proj_dir.exists():
+                shutil.rmtree(str(proj_dir), ignore_errors=True)
+            raise
+        finally:
+            shutil.rmtree(str(stage_dir), ignore_errors=True)
 
     def update_project(self, pid, updates):
         with self.lock:

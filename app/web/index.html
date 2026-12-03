@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>HonTex — Local LaTeX Studio</title>
-  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=9" />
-  <link rel="icon" type="image/png" sizes="32x32" href="/logo-32.png?v=9" />
-  <link rel="icon" type="image/png" sizes="48x48" href="/logo-48.png?v=9" />
-  <link rel="icon" type="image/png" sizes="192x192" href="/logo-192.png?v=9" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico?v=10" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/logo-32.png?v=10" />
+  <link rel="icon" type="image/png" sizes="48x48" href="/logo-48.png?v=10" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/logo-192.png?v=10" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/styles.css?v=15" />
+  <link rel="stylesheet" href="/styles.css?v=16" />
 </head>
 <body>
   <div class="app-shell">
@@ -20,7 +20,7 @@
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
         </button>
         <div class="brand">
-          <img src="/logo.png?v=9" alt="" class="brand-logo" />
+          <img src="/logo.png?v=10" alt="" class="brand-logo" />
           <span class="brand-wordmark">
             <span class="brand-text">HonTex</span>
             <button id="brand-version-tag" type="button" class="brand-ver hide-narrow" title="HonTex version — click to check for updates">v1.0.3</button>
@@ -28,8 +28,11 @@
         </div>
         <span class="bar-divider"></span>
         <select id="project-select" class="project-select" title="Switch LaTeX project"></select>
-        <button id="new-project-btn" class="btn btn-icon btn-ghost" title="New project or open local folder">
+        <button id="new-project-btn" class="btn btn-icon btn-ghost" title="New project, import .zip, or open folder">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+        </button>
+        <button id="import-zip-btn" class="btn btn-icon btn-ghost" title="Import existing project from .zip">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         </button>
       </div>
 
@@ -101,17 +104,23 @@
           </div>
         </div>
 
-        <div id="sidebar-toolbar-files" class="sidebar-toolbar">
-          <span class="section-kicker">Project Files</span>
-          <div style="display:flex;gap:2px;align-items:center;">
-            <button id="new-file-btn" class="btn btn-sm btn-ghost" title="New file">+ File</button>
-            <button id="new-folder-btn" class="btn btn-sm btn-ghost" title="New folder">+ Dir</button>
-            <button id="upload-file-btn" class="btn btn-sm btn-ghost" title="Upload image, .bib, or .tex">Upload</button>
-            <input id="upload-input" type="file" multiple style="display:none;" />
-            <button id="refresh-tree-btn" class="btn btn-sm btn-ghost" title="Refresh files">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+        <div id="sidebar-toolbar-files" class="sidebar-toolbar sidebar-toolbar-files">
+          <div class="sidebar-icon-actions">
+            <button id="new-file-btn" class="btn btn-icon-sm btn-ghost" title="New file">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            </button>
+            <button id="new-folder-btn" class="btn btn-icon-sm btn-ghost" title="New folder">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
+            </button>
+            <button id="refresh-tree-btn" class="btn btn-icon-sm btn-ghost" title="Refresh project files">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </button>
           </div>
+          <button id="upload-file-btn" class="btn btn-sm btn-upload" title="Upload images, PDFs, .bib, .tex, or other project files">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span>Upload</span>
+          </button>
+          <input id="upload-input" type="file" multiple accept=".tex,.bib,.bst,.cls,.sty,.png,.jpg,.jpeg,.gif,.webp,.svg,.pdf,.eps,.csv,.txt,.md,.json,.tikz" style="display:none;" />
         </div>
 
         <div id="sidebar-toolbar-history" class="sidebar-toolbar" style="display:none;">
@@ -428,17 +437,31 @@
       <div class="modal-body">
         <div class="seg-group" style="width:fit-content;">
           <button class="seg-btn active" data-pmode="template">From Template</button>
-          <button class="seg-btn" data-pmode="existing">Open Existing Local Folder</button>
+          <button class="seg-btn" data-pmode="zip">Import .zip</button>
+          <button class="seg-btn" data-pmode="existing">Local Folder</button>
         </div>
 
         <div id="pmode-template">
           <div class="field" style="margin-bottom:10px;">
             <label for="new-proj-name">Project Name</label>
-            <input id="new-proj-name" type="text" placeholder="e.g. MEng Data Science Thesis" />
+            <input id="new-proj-name" type="text" placeholder="e.g. Research Paper" />
           </div>
           <div class="field">
             <label>Choose a Template</label>
             <div id="tpl-grid" class="tpl-grid"></div>
+          </div>
+        </div>
+
+        <div id="pmode-zip" style="display:none;">
+          <div id="import-zip-drop" class="zip-dropzone" role="button" tabindex="0">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <div id="import-zip-label" class="zip-drop-title">Choose a .zip project archive or drop it here</div>
+            <div id="import-zip-sub" class="zip-drop-sub">Imports existing Overleaf or LaTeX project archives (up to 25 MB)</div>
+            <input id="import-zip-input" type="file" accept=".zip,application/zip" style="display:none;" />
+          </div>
+          <div class="field" style="margin-top:10px;">
+            <label for="import-zip-name">Project Name (optional)</label>
+            <input id="import-zip-name" type="text" placeholder="Defaults to archive name" />
           </div>
         </div>
 
@@ -761,6 +784,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="/js/main.js?v=17"></script>
+  <script type="module" src="/js/main.js?v=18"></script>
 </body>
 </html>

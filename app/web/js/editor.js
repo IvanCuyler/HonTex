@@ -505,33 +505,78 @@ export async function refreshFileTree() {
   renderFileTree();
 }
 
+export function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const idx = result.indexOf(",");
+      resolve(idx >= 0 ? result.slice(idx + 1) : result);
+    };
+    reader.onerror = () => reject(new Error(`Failed to read ${file.name}`));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadFilesToProject(fileList, targetDir = "") {
+  const files = Array.from(fileList || []);
+  if (!files.length || !state.projectId) return;
+  const prefix = targetDir ? targetDir.replace(/\/+$/, "") + "/" : "";
+  let uploaded = 0;
+  for (const f of files) {
+    const b64 = await fileToBase64(f);
+    await api(`/api/projects/${encodeURIComponent(state.projectId)}/files/upload`, {
+      method: "POST",
+      body: JSON.stringify({ path: prefix + f.name, base64: b64 }),
+    });
+    uploaded++;
+  }
+  await refreshFileTree();
+  const dest = targetDir ? ` to ${targetDir}/` : "";
+  showToast(`Uploaded ${uploaded} file${uploaded === 1 ? "" : "s"}${dest}`);
+}
+
+function getFileIconInfo(ext) {
+  const e = (ext || "").toLowerCase();
+  if (e === ".tex" || e === ".ltx") return { icon: ICONS.tex, cls: "ico-tex" };
+  if (e === ".bib" || e === ".bst") return { icon: ICONS.bib, cls: "ico-bib" };
+  if ([".sty", ".cls", ".def", ".cfg", ".tikz"].includes(e)) return { icon: ICONS.style, cls: "ico-style" };
+  if (e === ".pdf") return { icon: ICONS.pdf, cls: "ico-pdf" };
+  if ([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".eps"].includes(e)) return { icon: ICONS.img, cls: "ico-img" };
+  return { icon: ICONS.file, cls: "ico-file" };
+}
+
 export function renderFileTree() {
   const mainFile = state.project ? state.project.mainFile : "";
 
   function renderNodes(nodes, depth) {
     return nodes.map((n) => {
-      const pad = 8 + depth * 14;
+      const pad = 8 + depth * 12;
       if (n.type === "dir") {
+        const collapsed = state.collapsedDirs.has(n.path);
+        const childCount = (n.children || []).length;
         return `
-          <div>
-            <div class="tree-row" style="padding-left:${pad}px;" data-dir="${escapeHtml(n.path)}">
-              <span class="file-ico">${ICONS.folder}</span>
-              <span class="tree-name">${escapeHtml(n.name)}</span>
+          <div class="tree-branch">
+            <div class="tree-row tree-dir ${collapsed ? "collapsed" : "expanded"}" style="padding-left:${pad}px;" data-dir="${escapeHtml(n.path)}">
+              <span class="tree-chevron">${ICONS.chevron}</span>
+              <span class="file-ico ico-folder">${collapsed ? ICONS.folder : ICONS.folderOpen}</span>
+              <span class="tree-name" title="${escapeHtml(n.path)}">${escapeHtml(n.name)}</span>
               <span class="row-actions">
-                <button class="mini-act" data-act="new-in" data-path="${escapeHtml(n.path)}" title="New file in folder">${ICONS.plus}</button>
+                <button class="mini-act" data-act="upload-in" data-path="${escapeHtml(n.path)}" title="Upload files into ${escapeHtml(n.name)}/">${ICONS.upload}</button>
+                <button class="mini-act" data-act="new-in" data-path="${escapeHtml(n.path)}" title="New file in ${escapeHtml(n.name)}/">${ICONS.plus}</button>
                 <button class="mini-act" data-act="del" data-path="${escapeHtml(n.path)}" title="Delete folder">${ICONS.x}</button>
               </span>
             </div>
-            <div>${renderNodes(n.children || [], depth + 1)}</div>
+            ${!collapsed && childCount ? `<div class="tree-children" style="--depth:${depth};">${renderNodes(n.children, depth + 1)}</div>` : ""}
           </div>
         `;
       }
       const active = n.path === state.currentFile ? "active" : "";
       const isMain = n.path === mainFile;
-      const icon = n.ext === ".tex" ? ICONS.tex : n.ext === ".pdf" ? ICONS.pdf : [".png", ".jpg", ".jpeg", ".svg"].includes(n.ext) ? ICONS.img : ICONS.file;
+      const { icon, cls } = getFileIconInfo(n.ext);
       return `
-        <div class="tree-row ${active}" style="padding-left:${pad}px;" data-file="${escapeHtml(n.path)}">
-          <span class="file-ico">${icon}</span>
+        <div class="tree-row tree-file ${active}" style="padding-left:${pad + 14}px;" data-file="${escapeHtml(n.path)}">
+          <span class="file-ico ${cls}">${icon}</span>
           <span class="tree-name" title="${escapeHtml(n.path)}">${escapeHtml(n.name)}</span>
           ${isMain ? `<span class="main-tag">MAIN</span>` : ""}
           <span class="row-actions">
@@ -544,7 +589,16 @@ export function renderFileTree() {
     }).join("");
   }
 
-  el.sidebarFiles.innerHTML = renderNodes(state.fileTree, 0) || `<div style="padding:12px;color:var(--text-dim);">Empty project folder.</div>`;
+  el.sidebarFiles.innerHTML = renderNodes(state.fileTree, 0) || `<div class="tree-empty">No files yet. Click Upload or + to add files.</div>`;
+  el.sidebarFiles.querySelectorAll(".tree-row[data-dir]").forEach((row) => {
+    row.addEventListener("click", (e) => {
+      if (e.target.closest(".mini-act")) return;
+      const dir = row.dataset.dir;
+      if (state.collapsedDirs.has(dir)) state.collapsedDirs.delete(dir);
+      else state.collapsedDirs.add(dir);
+      renderFileTree();
+    });
+  });
   el.sidebarFiles.querySelectorAll(".tree-row[data-file]").forEach((row) => {
     row.addEventListener("click", (e) => {
       if (e.target.closest(".mini-act")) return;
@@ -560,10 +614,15 @@ export function renderFileTree() {
         await api(`/api/projects/${encodeURIComponent(state.projectId)}`, { method: "PATCH", body: JSON.stringify({ mainFile: target }) });
         showToast(`Main file set to ${target}`);
         await refreshFileTree();
+      } else if (act === "upload-in") {
+        state.uploadTargetDir = target;
+        const inp = document.getElementById("upload-input");
+        if (inp) inp.click();
       } else if (act === "new-in") {
         const name = prompt(`New file inside ${target}/:`, "section.tex");
         if (!name) return;
         const rel = `${target}/${name.trim()}`;
+        state.collapsedDirs.delete(target);
         await api(`/api/projects/${encodeURIComponent(state.projectId)}/files/create`, { method: "POST", body: JSON.stringify({ path: rel, type: "file", content: "" }) });
         await refreshFileTree();
         await openFile(rel);

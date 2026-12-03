@@ -20,6 +20,7 @@ import {
   closeAutocomplete,
   closeFindBar,
   computeFindMatches,
+  fileToBase64,
   loadSnapshots,
   onEditorInput,
   openFile,
@@ -37,6 +38,7 @@ import {
   updateAutocomplete,
   updateCursorStats,
   updateSelectionHint,
+  uploadFilesToProject,
   wrapOrInsert,
 } from "./editor.js";
 import {
@@ -381,18 +383,41 @@ function bindCoreEvents() {
     await api(`/api/projects/${encodeURIComponent(state.projectId)}/files/create`, { method: "POST", body: JSON.stringify({ path: name.trim(), type: "dir" }) });
     await refreshFileTree();
   });
-  $("upload-file-btn").addEventListener("click", () => $("upload-input").click());
+  $("upload-file-btn").addEventListener("click", () => {
+    state.uploadTargetDir = "";
+    $("upload-input").click();
+  });
   $("upload-input").addEventListener("change", async (e) => {
-    const files = Array.from(e.target.files || []);
-    for (const f of files) {
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      let bin = "";
-      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-      await api(`/api/projects/${encodeURIComponent(state.projectId)}/files/upload`, { method: "POST", body: JSON.stringify({ path: f.name, base64: btoa(bin) }) });
+    try {
+      await uploadFilesToProject(e.target.files, state.uploadTargetDir);
+    } catch (err) {
+      showToast("Upload failed: " + err.message, 4000);
+    } finally {
+      state.uploadTargetDir = "";
+      e.target.value = "";
     }
-    e.target.value = "";
-    await refreshFileTree();
-    showToast(`Uploaded ${files.length} file${files.length === 1 ? "" : "s"}`);
+  });
+  el.sidebarFiles.addEventListener("dragover", (e) => {
+    if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes("Files")) {
+      e.preventDefault();
+      el.sidebarFiles.classList.add("drop-active");
+    }
+  });
+  el.sidebarFiles.addEventListener("dragleave", (e) => {
+    if (!el.sidebarFiles.contains(e.relatedTarget)) {
+      el.sidebarFiles.classList.remove("drop-active");
+    }
+  });
+  el.sidebarFiles.addEventListener("drop", async (e) => {
+    e.preventDefault();
+    el.sidebarFiles.classList.remove("drop-active");
+    if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+      try {
+        await uploadFilesToProject(e.dataTransfer.files, "");
+      } catch (err) {
+        showToast("Upload failed: " + err.message, 4000);
+      }
+    }
   });
   $("refresh-tree-btn").addEventListener("click", refreshFileTree);
 
@@ -519,40 +544,135 @@ function bindCoreEvents() {
     });
   }
 
-  // Project Modal
-  $("new-project-btn").addEventListener("click", () => { el.projectModal.classList.add("visible"); $("new-proj-name").focus(); });
-  $("project-modal-close").addEventListener("click", () => el.projectModal.classList.remove("visible"));
-  $("project-modal-cancel").addEventListener("click", () => el.projectModal.classList.remove("visible"));
-  document.querySelectorAll("[data-pmode]").forEach((b) => {
-    b.addEventListener("click", () => {
-      document.querySelectorAll("[data-pmode]").forEach((x) => x.classList.toggle("active", x === b));
-      state.projectModalMode = b.dataset.pmode;
-      $("pmode-template").style.display = state.projectModalMode === "template" ? "block" : "none";
-      $("pmode-existing").style.display = state.projectModalMode === "existing" ? "block" : "none";
-    });
+  // Project Modal (New Template, Import .zip, Open Local Folder)
+  function setProjectModalMode(mode) {
+    state.projectModalMode = mode;
+    document.querySelectorAll("[data-pmode]").forEach((x) => x.classList.toggle("active", x.dataset.pmode === mode));
+    $("pmode-template").style.display = mode === "template" ? "block" : "none";
+    if ($("pmode-zip")) $("pmode-zip").style.display = mode === "zip" ? "block" : "none";
+    $("pmode-existing").style.display = mode === "existing" ? "block" : "none";
+    const subBtn = $("project-modal-submit");
+    if (subBtn) {
+      subBtn.textContent = mode === "zip" ? "Import Project" : (mode === "existing" ? "Open Folder" : "Create Project");
+    }
+  }
+  function setPendingZipFile(file) {
+    state.pendingImportZipFile = file || null;
+    const dropEl = $("import-zip-drop");
+    const lblEl = $("import-zip-label");
+    const subEl = $("import-zip-sub");
+    const nameEl = $("import-zip-name");
+    if (file) {
+      if (dropEl) dropEl.classList.add("has-file");
+      if (lblEl) lblEl.textContent = file.name;
+      if (subEl) subEl.textContent = `${(file.size / 1024).toFixed(1)} KB — ready to import`;
+      if (nameEl && !nameEl.value.trim()) nameEl.value = file.name.replace(/\.zip$/i, "");
+    } else {
+      if (dropEl) dropEl.classList.remove("has-file");
+      if (lblEl) lblEl.textContent = "Choose a .zip project archive or drop it here";
+      if (subEl) subEl.textContent = "Imports existing Overleaf or LaTeX project archives (up to 25 MB)";
+      if ($("import-zip-input")) $("import-zip-input").value = "";
+    }
+  }
+  function closeProjectModal() {
+    el.projectModal.classList.remove("visible");
+    setPendingZipFile(null);
+  }
+
+  $("new-project-btn").addEventListener("click", () => {
+    setProjectModalMode("template");
+    el.projectModal.classList.add("visible");
+    $("new-proj-name").focus();
   });
-  $("project-modal-submit").addEventListener("click", async () => {
-    try {
-      let payload;
-      if (state.projectModalMode === "template") {
-        payload = { mode: "template", name: $("new-proj-name").value.trim() || "Untitled Project", template: state.selectedTemplate };
-      } else {
-        const p = $("exist-proj-path").value.trim();
-        if (!p) { showToast("Enter a folder path first"); return; }
-        payload = { mode: "existing", path: p, name: $("exist-proj-name").value.trim() };
+  if ($("import-zip-btn")) {
+    $("import-zip-btn").addEventListener("click", () => {
+      setPendingZipFile(null);
+      if ($("import-zip-name")) $("import-zip-name").value = "";
+      setProjectModalMode("zip");
+      el.projectModal.classList.add("visible");
+    });
+  }
+  $("project-modal-close").addEventListener("click", closeProjectModal);
+  $("project-modal-cancel").addEventListener("click", closeProjectModal);
+  document.querySelectorAll("[data-pmode]").forEach((b) => {
+    b.addEventListener("click", () => setProjectModalMode(b.dataset.pmode));
+  });
+
+  const zipDrop = $("import-zip-drop");
+  const zipInput = $("import-zip-input");
+  if (zipDrop && zipInput) {
+    zipDrop.addEventListener("click", () => zipInput.click());
+    zipDrop.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); zipInput.click(); }
+    });
+    zipInput.addEventListener("change", (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (f) setPendingZipFile(f);
+    });
+    zipDrop.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      zipDrop.classList.add("dragover");
+    });
+    zipDrop.addEventListener("dragleave", () => zipDrop.classList.remove("dragover"));
+    zipDrop.addEventListener("drop", (e) => {
+      e.preventDefault();
+      zipDrop.classList.remove("dragover");
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!f) return;
+      if (!f.name.toLowerCase().endsWith(".zip")) {
+        showToast("Please drop a .zip archive");
+        return;
       }
-      const res = await api("/api/projects", { method: "POST", body: JSON.stringify(payload) });
-      el.projectModal.classList.remove("visible");
+      setPendingZipFile(f);
+    });
+  }
+
+  $("project-modal-submit").addEventListener("click", async () => {
+    const submitBtn = $("project-modal-submit");
+    try {
+      let res;
+      if (state.projectModalMode === "zip") {
+        const f = state.pendingImportZipFile;
+        if (!f) { showToast("Choose a .zip archive first"); return; }
+        if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = "Importing..."; }
+        const b64 = await fileToBase64(f);
+        res = await api("/api/projects/import-zip", {
+          method: "POST",
+          body: JSON.stringify({
+            name: ($("import-zip-name") && $("import-zip-name").value.trim()) || "",
+            filename: f.name,
+            base64: b64,
+          }),
+        });
+      } else {
+        let payload;
+        if (state.projectModalMode === "template") {
+          payload = { mode: "template", name: $("new-proj-name").value.trim() || "Untitled Project", template: state.selectedTemplate };
+        } else {
+          const p = $("exist-proj-path").value.trim();
+          if (!p) { showToast("Enter a folder path first"); return; }
+          payload = { mode: "existing", path: p, name: $("exist-proj-name").value.trim() };
+        }
+        res = await api("/api/projects", { method: "POST", body: JSON.stringify(payload) });
+      }
+      closeProjectModal();
       $("new-proj-name").value = "";
       $("exist-proj-path").value = "";
       $("exist-proj-name").value = "";
+      if ($("import-zip-name")) $("import-zip-name").value = "";
       const list = await api("/api/projects");
       state.projects = list.projects;
       renderProjectSelect();
       await selectProject(res.project.id);
-      showToast(`Opened "${res.project.name}"`);
+      const countNote = res.fileCount ? ` (${res.fileCount} files)` : "";
+      showToast(`Opened "${res.project.name}"${countNote}`);
     } catch (err) {
       showToast(err.message, 4000);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        setProjectModalMode(state.projectModalMode);
+      }
     }
   });
 

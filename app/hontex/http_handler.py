@@ -384,7 +384,7 @@ def make_handler(app):
                 return
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
-            max_len = MAX_UPLOAD_BODY_BYTES if path.endswith("/files/upload") else MAX_JSON_BODY_BYTES
+            max_len = MAX_UPLOAD_BODY_BYTES if (path.endswith("/files/upload") or path == "/api/projects/import-zip") else MAX_JSON_BODY_BYTES
             try:
                 body = self._read_json_body(max_bytes=max_len)
             except Exception as exc:
@@ -400,8 +400,19 @@ def make_handler(app):
                     if body.get("mode", "template") == "existing":
                         proj = app.add_existing_project(body.get("name", ""), body.get("path", ""))
                     else:
-                        proj = app.create_project_from_template(body.get("name", "Untitled"), body.get("template", "cv"))
+                        proj = app.create_project_from_template(body.get("name", "Untitled"), body.get("template", "starter"))
                     return self._send_json({"project": proj}, 201)
+                if path == "/api/projects/import-zip":
+                    b64 = body.get("base64", "")
+                    if not b64:
+                        return self._send_json({"error": "Missing zip archive data"}, 400)
+                    raw_zip = base64.b64decode(b64)
+                    proj, file_count = app.import_project_from_zip(
+                        body.get("name", ""),
+                        raw_zip,
+                        filename=body.get("filename", "project.zip"),
+                    )
+                    return self._send_json({"project": proj, "fileCount": file_count}, 201)
                 if path == "/api/tex/install-package":
                     res = app.install_tex_package(body.get("package", ""))
                     return self._send_json(res, 200 if res.get("success") else 500)
