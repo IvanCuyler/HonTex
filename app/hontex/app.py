@@ -41,6 +41,7 @@ class HonTexApp:
         self.projects = {}
         self.active_project_id = None
         self.active_file = None
+        self.update_prefs = {"autoUpdate": False, "dontBother": False}
         self.build_states = {}
         self.synctex_cache = {}
         self.file_snapshots_mem = {}
@@ -104,6 +105,12 @@ class HonTexApp:
                     if Path(p["path"]).is_dir():
                         self.projects[p["id"]] = p
                 self.active_project_id = data.get("activeProjectId")
+                up = data.get("updatePrefs")
+                if isinstance(up, dict):
+                    self.update_prefs = {
+                        "autoUpdate": bool(up.get("autoUpdate", False)),
+                        "dontBother": bool(up.get("dontBother", False)),
+                    }
             except Exception:
                 pass
         if not self.projects:
@@ -116,9 +123,32 @@ class HonTexApp:
         payload = {
             "activeProjectId": self.active_project_id,
             "projects": list(self.projects.values()),
+            "updatePrefs": dict(self.update_prefs),
         }
         self.paths["config"].write_text(json.dumps(payload, indent=2), encoding="utf-8")
         self._write_agent_state()
+
+    def get_update_prefs(self):
+        with self.lock:
+            return {
+                "autoUpdate": bool(self.update_prefs.get("autoUpdate", False)),
+                "dontBother": bool(self.update_prefs.get("dontBother", False)),
+            }
+
+    def save_update_prefs(self, updates):
+        if not isinstance(updates, dict):
+            raise ValueError("Invalid update preferences payload")
+        with self.lock:
+            if "autoUpdate" in updates:
+                self.update_prefs["autoUpdate"] = bool(updates["autoUpdate"])
+                if self.update_prefs["autoUpdate"]:
+                    self.update_prefs["dontBother"] = False
+            if "dontBother" in updates:
+                self.update_prefs["dontBother"] = bool(updates["dontBother"])
+                if self.update_prefs["dontBother"]:
+                    self.update_prefs["autoUpdate"] = False
+            self._save_config()
+            return dict(self.update_prefs)
 
     def _write_agent_state(self):
         proj = self.projects.get(self.active_project_id) if self.active_project_id else None

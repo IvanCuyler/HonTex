@@ -62,6 +62,7 @@ import {
   handleTexInstallProgress,
   initTheme,
   refreshAccountsIfVisible,
+  syncUpdatePrefsUI,
   updateSettingsTexUI,
 } from "./settings.js";
 
@@ -71,6 +72,13 @@ setEditorCompileCallback((clean, saveFirst) => (saveFirst ? saveAndCompile(clean
 async function loadEnvAndProjects() {
   state.env = await api("/api/env");
   if (state.env.ai) applyAiConfigUI(state.env.ai);
+  if (state.env.updatePrefs) {
+    state.updatePrefs = {
+      autoUpdate: !!state.env.updatePrefs.autoUpdate,
+      dontBother: !!state.env.updatePrefs.dontBother,
+    };
+  }
+  syncUpdatePrefsUI();
   if (state.env.version) {
     const vText = "v" + state.env.version;
     if ($("settings-version-label")) $("settings-version-label").textContent = vText;
@@ -80,7 +88,7 @@ async function loadEnvAndProjects() {
   if (state.env.tools && !state.env.tools.pdflatex) {
     el.texSetupModal.classList.add("visible");
   }
-  checkForUpdates(false);
+  checkForUpdates(true, { onStartup: true });
 
   const data = await api("/api/projects");
   state.projects = data.projects;

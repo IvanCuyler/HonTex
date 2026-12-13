@@ -1,5 +1,9 @@
 """Centralized security primitives: path/symlink guards, SSRF/URL validation, CSRF, redaction, safe zip."""
 
+import base64
+import copy
+import ctypes
+import ctypes.wintypes
 import hashlib
 import ipaddress
 import json
@@ -246,12 +250,85 @@ def escape_gdrive_query(value):
     return str(value or "").replace("\\", "\\\\").replace("'", "\\'")
 
 
+DPAPI_PREFIX = "dpapi:"
+_SECRET_TOP_KEYS = ("clientSecret", "accessToken", "refreshToken")
+
+
+class _DATA_BLOB(ctypes.Structure):
+    _fields_ = [
+        ("cbData", ctypes.wintypes.DWORD),
+        ("pbData", ctypes.POINTER(ctypes.c_char)),
+    ]
+
+
+def protect_secret(value):
+    """Encrypt a secret string for the current Windows user via DPAPI (no-op on POSIX, which uses 0600 files)."""
+    s = str(value or "")
+    if not s or s.startswith(DPAPI_PREFIX) or platform.system() != "Windows":
+        return s
+    try:
+        raw = s.encode("utf-8")
+        in_buf = ctypes.create_string_buffer(raw, len(raw))
+        blob_in = _DATA_BLOB(len(raw), in_buf)
+        blob_out = _DATA_BLOB()
+        crypt32 = ctypes.windll.crypt32
+        kernel32 = ctypes.windll.kernel32
+        if not crypt32.CryptProtectData(ctypes.byref(blob_in), None, None, None, None, 0x01, ctypes.byref(blob_out)):
+            return s
+        try:
+            enc = ctypes.string_at(blob_out.pbData, blob_out.cbData)
+            return DPAPI_PREFIX + base64.b64encode(enc).decode("ascii")
+        finally:
+            kernel32.LocalFree(blob_out.pbData)
+    except Exception:
+        return s
+
+
+def unprotect_secret(value):
+    """Decrypt a DPAPI-protected secret string (passes through legacy plaintext values cleanly)."""
+    s = str(value or "")
+    if not s.startswith(DPAPI_PREFIX):
+        return s
+    if platform.system() != "Windows":
+        return ""
+    try:
+        enc = base64.b64decode(s[len(DPAPI_PREFIX):])
+        in_buf = ctypes.create_string_buffer(enc, len(enc))
+        blob_in = _DATA_BLOB(len(enc), in_buf)
+        blob_out = _DATA_BLOB()
+        crypt32 = ctypes.windll.crypt32
+        kernel32 = ctypes.windll.kernel32
+        if not crypt32.CryptUnprotectData(ctypes.byref(blob_in), None, None, None, None, 0x01, ctypes.byref(blob_out)):
+            return ""
+        try:
+            return ctypes.string_at(blob_out.pbData, blob_out.cbData).decode("utf-8")
+        finally:
+            kernel32.LocalFree(blob_out.pbData)
+    except Exception:
+        return ""
+
+
+def _protect_secret_obj(obj):
+    """Return a copy of obj with known secret fields encrypted via Windows DPAPI."""
+    if not isinstance(obj, dict) or platform.system() != "Windows":
+        return obj
+    out = copy.deepcopy(obj)
+    for k in _SECRET_TOP_KEYS:
+        if isinstance(out.get(k), str) and out[k]:
+            out[k] = protect_secret(out[k])
+    if isinstance(out.get("keys"), dict):
+        for pk, pv in list(out["keys"].items()):
+            if isinstance(pv, str) and pv:
+                out["keys"][pk] = protect_secret(pv)
+    return out
+
+
 def write_secret_json(path, obj):
-    """Atomically write secret JSON config and restrict permissions to owner-only on POSIX."""
+    """Atomically write secret JSON config (DPAPI-encrypted fields on Windows, 0600 owner-only on POSIX)."""
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_suffix(p.suffix + ".tmp")
-    raw = json.dumps(obj, indent=2).encode("utf-8")
+    raw = json.dumps(_protect_secret_obj(obj), indent=2).encode("utf-8")
     if platform.system() != "Windows":
         fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         try:

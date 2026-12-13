@@ -29,6 +29,7 @@ from . import pty_auth as pty_auth_mod
 from .security import (
     hidden_subprocess_kwargs,
     sanitize_diagnostic_text,
+    unprotect_secret,
     validate_model_id,
     validate_provider_base_url,
     write_secret_json,
@@ -993,7 +994,7 @@ def load_ai_config(config_path):
                 for k, v in saved["keys"].items():
                     ck = normalize_provider_id(k)
                     if ck in default["keys"] and isinstance(v, str) and v.strip():
-                        default["keys"][ck] = v.strip()
+                        default["keys"][ck] = unprotect_secret(v.strip())
             if isinstance(saved.get("baseUrls"), dict):
                 for k, v in saved["baseUrls"].items():
                     ck = normalize_provider_id(k)

@@ -296,6 +296,8 @@ class MaintenanceService:
             raise ValueError("No official HonTex update bundle is available to install.")
         if download_url and download_url.strip() != chosen_url:
             raise ValueError("Refused update URL mismatch against official GitHub Release manifest.")
+        if not re.fullmatch(r"[0-9a-fA-F]{64}", chosen_sha):
+            raise ValueError("Refused update without a valid SHA-256 checksum in the official release manifest.")
         safe_url = validate_update_download_url(chosen_url)
 
         tmp_dir = Path(tempfile.mkdtemp(prefix="hontex_upd_"))
@@ -304,10 +306,9 @@ class MaintenanceService:
             req = urllib.request.Request(safe_url, headers={"User-Agent": "HonTex/{}".format(VERSION)})
             with urllib.request.urlopen(req, timeout=90) as resp:
                 raw = resp.read()
-            if chosen_sha:
-                actual = hashlib.sha256(raw).hexdigest().lower()
-                if actual != chosen_sha.lower():
-                    raise ValueError("Update checksum verification failed (SHA-256 mismatch). Update aborted safely.")
+            actual = hashlib.sha256(raw).hexdigest().lower()
+            if actual != chosen_sha.lower():
+                raise ValueError("Update checksum verification failed (SHA-256 mismatch). Update aborted safely.")
             pkg_zip.write_bytes(raw)
 
             stage_dir = tmp_dir / "stage"

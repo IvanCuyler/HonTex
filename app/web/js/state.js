@@ -195,6 +195,7 @@ export const state = {
   pendingImportZipFile: null,
   sse: null,
   updateInfo: null,
+  updatePrefs: { autoUpdate: false, dontBother: false },
   gdriveStatus: null,
   diffActionFn: null,
 };
@@ -246,6 +247,7 @@ export const el = {
   updatePill: $("update-pill"),
   settingsModal: $("settings-modal"),
   texSetupModal: $("tex-setup-modal"),
+  updateModal: $("update-modal"),
   aiInstallModal: $("ai-install-modal"),
   projectSelect: $("project-select"),
   engineSelect: $("engine-select"),

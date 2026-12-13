@@ -11,6 +11,7 @@ import re
 import subprocess
 import threading
 import time
+import urllib.parse
 import webbrowser
 
 ANSI_ESCAPE_RE = re.compile(
@@ -18,6 +19,21 @@ ANSI_ESCAPE_RE = re.compile(
 )
 AUTH_URL_RE = re.compile(r"https://[^\s\"'<>|]+")
 DEVICE_CODE_RE = re.compile(r"\b([A-Z0-9]{4}-[A-Z0-9]{4,5})\b")
+ALLOWED_AUTH_HOSTS = (
+    "accounts.google.com",
+    "antigravity.google",
+    "claude.ai",
+    "console.anthropic.com",
+    "anthropic.com",
+    "auth.openai.com",
+    "openai.com",
+    "chatgpt.com",
+)
+
+
+def _is_allowed_auth_host(hostname):
+    h = (hostname or "").strip().lower()
+    return any(h == dom or h.endswith("." + dom) for dom in ALLOWED_AUTH_HOSTS)
 
 
 def strip_ansi(text):
@@ -30,17 +46,16 @@ def strip_ansi(text):
 
 
 def extract_auth_url(text):
-    """Extract the cleanest HTTPS OAuth/login URL from PTY output."""
+    """Extract the cleanest HTTPS OAuth/login URL from PTY output (strict host allowlist)."""
     if not text:
         return ""
     for m in AUTH_URL_RE.finditer(text):
         url = m.group(0).rstrip(".,);:]")
-        low = url.lower()
-        if any(dom in low for dom in (
-            "accounts.google.com", "antigravity.google", "claude.ai",
-            "console.anthropic.com", "anthropic.com", "auth.openai.com",
-            "openai.com", "chatgpt.com", "oauth", "login", "device",
-        )):
+        try:
+            parsed = urllib.parse.urlparse(url)
+        except Exception:
+            continue
+        if parsed.scheme == "https" and _is_allowed_auth_host(parsed.hostname):
             return url
     return ""
 

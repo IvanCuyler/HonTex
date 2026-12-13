@@ -15,7 +15,7 @@ import urllib.request
 from pathlib import Path
 
 from .config import DEFAULT_GOOGLE_CLIENT_ID
-from .security import escape_gdrive_query, is_safe_sync_file, write_secret_json
+from .security import escape_gdrive_query, is_safe_sync_file, unprotect_secret, write_secret_json
 
 
 def detect_cloud_folders():
@@ -111,6 +111,9 @@ class GoogleDriveConnector:
                 default.update(json.loads(self.config_path.read_text(encoding="utf-8")))
             except Exception:
                 pass
+        for sk in ("clientSecret", "accessToken", "refreshToken"):
+            if isinstance(default.get(sk), str) and default[sk]:
+                default[sk] = unprotect_secret(default[sk])
         return default
 
     def _effective_client_id(self, cfg):

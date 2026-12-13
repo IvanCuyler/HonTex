@@ -450,26 +450,225 @@ export function refreshAccountsIfVisible(progressMsg = null) {
   loadAccountsUI();
 }
 
-export async function checkForUpdates(force = false) {
+function renderInlineChangelogText(text) {
+  let safe = escapeHtml(text);
+  safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
+  safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+  return safe;
+}
+
+export function formatFriendlyChangelog(rawNotes) {
+  const cleaned = String(rawNotes || "")
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .filter((ln) => {
+      const t = ln.trim();
+      if (/^\*{0,2}full changelog\*{0,2}\s*:/i.test(t)) return false;
+      if (/^sha-?256\b/i.test(t)) return false;
+      return true;
+    });
+
+  const blocks = [];
+  let listItems = [];
+  const flushList = () => {
+    if (listItems.length) {
+      blocks.push(`<ul>${listItems.map((it) => `<li>${renderInlineChangelogText(it)}</li>`).join("")}</ul>`);
+      listItems = [];
+    }
+  };
+
+  for (const line of cleaned) {
+    const t = line.trim();
+    if (!t) {
+      flushList();
+      continue;
+    }
+    const headingMatch = t.match(/^#{1,4}\s+(.+)$/);
+    if (headingMatch) {
+      flushList();
+      blocks.push(`<h4>${renderInlineChangelogText(headingMatch[1])}</h4>`);
+      continue;
+    }
+    const bulletMatch = t.match(/^[-*•]\s+(.+)$/);
+    if (bulletMatch) {
+      listItems.push(bulletMatch[1]);
+      continue;
+    }
+    flushList();
+    blocks.push(`<p>${renderInlineChangelogText(t)}</p>`);
+  }
+  flushList();
+
+  if (!blocks.length) {
+    return `<p>Includes the latest fixes and improvements for HonTex.</p>`;
+  }
+  return blocks.join("");
+}
+
+export function syncUpdatePrefsUI() {
+  const prefs = state.updatePrefs || { autoUpdate: false, dontBother: false };
+  const sAuto = $("settings-auto-update-toggle");
+  const sDont = $("settings-dont-bother-toggle");
+  const mAuto = $("update-modal-autoupdate");
+  if (sAuto) sAuto.checked = !!prefs.autoUpdate;
+  if (sDont) sDont.checked = !!prefs.dontBother;
+  if (mAuto) mAuto.checked = !!prefs.autoUpdate;
+  if (prefs.dontBother && !prefs.autoUpdate && el.updatePill) {
+    el.updatePill.classList.remove("visible");
+  }
+}
+
+export async function saveUpdatePrefs(patch) {
+  try {
+    const saved = await api("/api/updates/prefs", {
+      method: "POST",
+      body: JSON.stringify(patch || {}),
+    });
+    state.updatePrefs = {
+      autoUpdate: !!saved.autoUpdate,
+      dontBother: !!saved.dontBother,
+    };
+    syncUpdatePrefsUI();
+    return state.updatePrefs;
+  } catch (err) {
+    syncUpdatePrefsUI();
+    showToast("Could not save update preference: " + err.message, 4000);
+    return state.updatePrefs;
+  }
+}
+
+export function openUpdateModal(info = state.updateInfo) {
+  if (!el.updateModal || !info) return;
+  const titleEl = $("update-modal-title");
+  const verEl = $("update-modal-ver");
+  const linkEl = $("update-modal-link");
+  const notesEl = $("update-modal-notes");
+  const statusEl = $("update-modal-status");
+  const installBtn = $("update-modal-install");
+
+  if (titleEl) titleEl.textContent = `HonTex v${info.latestVersion} is ready`;
+  if (verEl) verEl.textContent = `You're currently on v${info.currentVersion}. Here's what's new:`;
+  if (linkEl) {
+    if (info.releaseUrl && isSafeHttpUrl(info.releaseUrl)) {
+      linkEl.href = info.releaseUrl;
+      linkEl.style.display = "inline";
+    } else {
+      linkEl.style.display = "none";
+    }
+  }
+  if (notesEl) notesEl.innerHTML = formatFriendlyChangelog(info.releaseNotes);
+  if (statusEl) {
+    statusEl.style.display = "none";
+    statusEl.className = "update-modal-status";
+    statusEl.textContent = "";
+  }
+  if (installBtn) {
+    const canInstall = !!(info.downloadUrl && isSafeHttpUrl(info.downloadUrl));
+    installBtn.style.display = canInstall ? "inline-flex" : "none";
+    installBtn.disabled = false;
+    installBtn.textContent = "Update Now";
+  }
+  syncUpdatePrefsUI();
+  el.updateModal.classList.add("visible");
+}
+
+async function installAvailableUpdate(triggerBtn = null, statusEl = null) {
+  const info = state.updateInfo || {};
+  const origLabel = triggerBtn ? triggerBtn.textContent : "";
+  if (triggerBtn) {
+    triggerBtn.disabled = true;
+    triggerBtn.textContent = "Updating...";
+  }
+  if (statusEl) {
+    statusEl.className = "update-modal-status";
+    statusEl.textContent = "Downloading and verifying update...";
+    statusEl.style.display = "block";
+  }
+  try {
+    await api("/api/updates/apply", {
+      method: "POST",
+      body: JSON.stringify({ downloadUrl: info.downloadUrl || "", sha256: info.sha256 || "" }),
+    });
+    if (statusEl) {
+      statusEl.textContent = "Update installed! Restarting HonTex...";
+    }
+    showToast("Update installed! Restarting HonTex...", 4500);
+    setTimeout(() => window.location.reload(), 2400);
+    return true;
+  } catch (err) {
+    if (triggerBtn) {
+      triggerBtn.disabled = false;
+      triggerBtn.textContent = origLabel || "Update Now";
+    }
+    if (statusEl) {
+      statusEl.className = "update-modal-status err";
+      statusEl.textContent = "Update failed: " + err.message;
+      statusEl.style.display = "block";
+    }
+    showToast("Update failed: " + err.message, 5000);
+    return false;
+  }
+}
+
+export async function checkForUpdates(force = false, opts = {}) {
+  const onStartup = !!(opts && opts.onStartup);
+  const prefs = state.updatePrefs || { autoUpdate: false, dontBother: false };
+
+  // Honor "Don't bother me again" strictly on startup — zero popups, zero pills, zero noise
+  if (onStartup && prefs.dontBother && !prefs.autoUpdate) {
+    if (el.updatePill) el.updatePill.classList.remove("visible");
+    return null;
+  }
+
   try {
     const info = await api(`/api/updates/check${force ? "?force=1" : ""}`);
     state.updateInfo = info;
+    if (info.prefs) {
+      state.updatePrefs = {
+        autoUpdate: !!info.prefs.autoUpdate,
+        dontBother: !!info.prefs.dontBother,
+      };
+      syncUpdatePrefsUI();
+    }
+    const activePrefs = state.updatePrefs || { autoUpdate: false, dontBother: false };
+
     if (info.updateAvailable) {
-      el.updatePill.textContent = `Update v${info.latestVersion}`;
-      el.updatePill.classList.add("visible");
+      if (!activePrefs.dontBother || activePrefs.autoUpdate) {
+        el.updatePill.textContent = `Update v${info.latestVersion}`;
+        el.updatePill.classList.add("visible");
+      } else {
+        el.updatePill.classList.remove("visible");
+      }
       if ($("settings-update-desc")) {
         $("settings-update-desc").textContent = `Version v${info.latestVersion} is available (you are on v${info.currentVersion}).`;
       }
-      if ($("settings-release-notes") && info.releaseNotes) {
-        $("settings-release-notes").textContent = info.releaseNotes;
+      if ($("settings-release-notes")) {
+        $("settings-release-notes").innerHTML = formatFriendlyChangelog(info.releaseNotes);
         $("settings-release-notes").style.display = "block";
       }
       if ($("install-update-btn")) {
         $("install-update-btn").style.display = info.downloadUrl && isSafeHttpUrl(info.downloadUrl) ? "inline-flex" : "none";
       }
+
+      if (onStartup) {
+        if (activePrefs.autoUpdate && info.downloadUrl && isSafeHttpUrl(info.downloadUrl)) {
+          const triedKey = "hontex-autoupdate-tried";
+          if (sessionStorage.getItem(triedKey) !== info.latestVersion) {
+            sessionStorage.setItem(triedKey, info.latestVersion);
+            showToast(`Auto-updating HonTex to v${info.latestVersion}...`, 4000);
+            await installAvailableUpdate(null, null);
+          }
+        } else if (!activePrefs.dontBother) {
+          const texModalOpen = el.texSetupModal && el.texSetupModal.classList.contains("visible");
+          if (!texModalOpen) {
+            openUpdateModal(info);
+          }
+        }
+      }
     } else {
       el.updatePill.classList.remove("visible");
-      if (force && $("settings-update-desc")) {
+      if ($("install-update-btn")) $("install-update-btn").style.display = "none";
+      if (!onStartup && force && $("settings-update-desc")) {
         $("settings-update-desc").textContent = info.checkError
           ? `Could not check releases right now (${info.checkError}).`
           : `You're up to date on HonTex v${info.currentVersion} (checked ${info.checkedAt}).`;
@@ -514,6 +713,7 @@ export function openSettingsModal(tab = "accounts") {
   $("settab-updates").style.display = tab === "updates" ? "flex" : "none";
   $("settab-diagnostics").style.display = tab === "diagnostics" ? "flex" : "none";
   updateSettingsTexUI();
+  syncUpdatePrefsUI();
   if (tab === "accounts") loadAccountsUI();
   if (tab === "diagnostics") loadCrashReportsUI();
 }
@@ -563,7 +763,10 @@ export function bindSettingsAndCrashEvents() {
   $("settings-btn").addEventListener("click", () => openSettingsModal("accounts"));
   const brandVerBtn = $("brand-version-tag");
   if (brandVerBtn) brandVerBtn.addEventListener("click", () => openSettingsModal("updates"));
-  el.updatePill.addEventListener("click", () => openSettingsModal("updates"));
+  el.updatePill.addEventListener("click", () => {
+    if (state.updateInfo && state.updateInfo.updateAvailable) openUpdateModal(state.updateInfo);
+    else openSettingsModal("updates");
+  });
   $("settings-modal-close").addEventListener("click", () => el.settingsModal.classList.remove("visible"));
   $("settings-modal-done").addEventListener("click", () => el.settingsModal.classList.remove("visible"));
 
@@ -608,23 +811,46 @@ export function bindSettingsAndCrashEvents() {
   });
 
   $("install-update-btn").addEventListener("click", async () => {
-    const btn = $("install-update-btn");
-    btn.disabled = true;
-    btn.textContent = "Downloading & Verifying...";
-    try {
-      const info = state.updateInfo || {};
-      await api("/api/updates/apply", {
-        method: "POST",
-        body: JSON.stringify({ downloadUrl: info.downloadUrl || "", sha256: info.sha256 || "" }),
-      });
-      showToast("Update installed! Restarting HonTex...", 4500);
-      setTimeout(() => window.location.reload(), 2400);
-    } catch (err) {
-      btn.disabled = false;
-      btn.textContent = "Install & Restart";
-      showToast("Update failed: " + err.message, 5000);
-    }
+    await installAvailableUpdate($("install-update-btn"), null);
   });
+
+  // Startup Update Modal & Persistent Update Preference Toggles
+  const closeUpdateModal = () => el.updateModal && el.updateModal.classList.remove("visible");
+  if ($("update-modal-close")) $("update-modal-close").addEventListener("click", closeUpdateModal);
+  if ($("update-modal-later")) $("update-modal-later").addEventListener("click", closeUpdateModal);
+  if ($("update-modal-install")) {
+    $("update-modal-install").addEventListener("click", async () => {
+      await installAvailableUpdate($("update-modal-install"), $("update-modal-status"));
+    });
+  }
+  if ($("update-modal-dont-bother")) {
+    $("update-modal-dont-bother").addEventListener("click", async () => {
+      await saveUpdatePrefs({ dontBother: true, autoUpdate: false });
+      closeUpdateModal();
+      showToast("Update popups turned off. You can still check manually in Settings.", 4000);
+    });
+  }
+  if ($("update-modal-autoupdate")) {
+    $("update-modal-autoupdate").addEventListener("change", async (e) => {
+      const enabled = !!e.target.checked;
+      await saveUpdatePrefs({ autoUpdate: enabled });
+      showToast(enabled ? "Auto-update enabled for future releases" : "Auto-update turned off");
+    });
+  }
+  if ($("settings-auto-update-toggle")) {
+    $("settings-auto-update-toggle").addEventListener("change", async (e) => {
+      const enabled = !!e.target.checked;
+      await saveUpdatePrefs({ autoUpdate: enabled });
+      showToast(enabled ? "Auto-update enabled" : "Auto-update turned off");
+    });
+  }
+  if ($("settings-dont-bother-toggle")) {
+    $("settings-dont-bother-toggle").addEventListener("change", async (e) => {
+      const silenced = !!e.target.checked;
+      await saveUpdatePrefs({ dontBother: silenced });
+      showToast(silenced ? "Startup update popups turned off" : "Startup update popups re-enabled");
+    });
+  }
 
   $("settings-install-tex-btn").addEventListener("click", () => {
     el.settingsModal.classList.remove("visible");

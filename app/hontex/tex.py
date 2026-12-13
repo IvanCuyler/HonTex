@@ -292,7 +292,7 @@ def extract_pdf_text_layer(tools, tex_bin_dirs, pdf_path, pages_dir, rendered_pn
     kwargs = {"creationflags": 0x08000000} if platform.system() == "Windows" else {}
     try:
         proc = subprocess.run(
-            [gs_exe, "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=txtwrite", "-dTextFormat=1", "-sOutputFile=-", str(pdf_path)],
+            [gs_exe, "-dSAFER", "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=txtwrite", "-dTextFormat=1", "-sOutputFile=-", str(pdf_path)],
             env=env,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
@@ -358,7 +358,7 @@ def render_pdf_pages(tools, tex_bin_dirs, pdf_path, pages_dir):
 
     if tools.get("rungs"):
         cmd = [
-            tools["rungs"], "-dNOPAUSE", "-dBATCH", "-q",
+            tools["rungs"], "-dSAFER", "-dNOPAUSE", "-dBATCH", "-q",
             "-sDEVICE=png16m", "-r200", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
             "-sOutputFile=" + out_pattern, str(pdf_path),
         ]
@@ -370,7 +370,7 @@ def render_pdf_pages(tools, tex_bin_dirs, pdf_path, pages_dir):
             png.rename(pages_dir / "page_{}.png".format(idx))
     elif tools.get("gs"):
         cmd = [
-            tools["gs"], "-dNOPAUSE", "-dBATCH", "-q",
+            tools["gs"], "-dSAFER", "-dNOPAUSE", "-dBATCH", "-q",
             "-sDEVICE=png16m", "-r200", "-dTextAlphaBits=4", "-dGraphicsAlphaBits=4",
             "-sOutputFile=" + out_pattern, str(pdf_path),
         ]

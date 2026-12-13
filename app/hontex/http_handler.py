@@ -264,12 +264,17 @@ def make_handler(app):
                     "honTexDir": str(ROOT_DIR), "dataDir": str(app.paths["data_dir"]),
                     "ai": app.get_public_ai_config(),
                     "texInstall": app.maintenance.get_tex_install_status(),
+                    "updatePrefs": app.get_update_prefs(),
                 })
 
             if path == "/api/setup/status":
                 return self._send_json(app.maintenance.get_tex_install_status())
+            if path == "/api/updates/prefs":
+                return self._send_json(app.get_update_prefs())
             if path == "/api/updates/check":
-                return self._send_json(app.maintenance.check_for_updates(force=(qs.get("force", ["0"])[0] == "1")))
+                res = app.maintenance.check_for_updates(force=(qs.get("force", ["0"])[0] == "1"))
+                res["prefs"] = app.get_update_prefs()
+                return self._send_json(res)
             if path == "/api/reports":
                 return self._send_json({"reports": app.maintenance.list_reports(), "issuesNewUrl": ISSUES_NEW_URL})
             if path == "/api/ai/config":
@@ -453,6 +458,8 @@ def make_handler(app):
                     return self._send_json(app.gdrive.test_connection())
                 if path == "/api/setup/install-tex":
                     return self._send_json(app.maintenance.start_tex_install())
+                if path == "/api/updates/prefs":
+                    return self._send_json(app.save_update_prefs(body))
                 if path == "/api/updates/apply":
                     return self._send_json(app.maintenance.apply_update(body.get("downloadUrl", ""), body.get("sha256", "")))
                 if path == "/api/reports/create":

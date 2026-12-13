@@ -199,6 +199,46 @@ class TestUpdaterAndZipSecurity(unittest.TestCase):
                     svc.apply_update(download_url="https://evil.example/backdoor.zip")
                 self.assertIn("mismatch", str(ctx.exception).lower())
 
+                # Missing or malformed SHA-256 must also be refused even for a valid URL
+                with self.assertRaises(ValueError) as ctx2:
+                    svc.apply_update(download_url=fake_manifest["downloadUrl"])
+                self.assertIn("sha-256", str(ctx2.exception).lower())
+
+    def test_dpapi_secret_protection_and_auth_url_host_allowlist(self):
+        import json
+        import platform
+        from hontex.pty_auth import extract_auth_url
+        from hontex.security import DPAPI_PREFIX, protect_secret, unprotect_secret, write_secret_json
+
+        # Strict OAuth hostname allowlist rejects spoofed domains containing "oauth" or "login"
+        self.assertEqual(extract_auth_url("Open https://evil.example/oauth/login?next=claude.ai"), "")
+        self.assertEqual(
+            extract_auth_url("Please visit https://accounts.google.com/o/oauth2/auth?client_id=123"),
+            "https://accounts.google.com/o/oauth2/auth?client_id=123",
+        )
+        self.assertEqual(
+            extract_auth_url("Sign in: https://auth.openai.com/authorize?scope=openid"),
+            "https://auth.openai.com/authorize?scope=openid",
+        )
+
+        # DPAPI round-trip & legacy plaintext compatibility
+        self.assertEqual(unprotect_secret("sk-legacy-plaintext"), "sk-legacy-plaintext")
+        protected = protect_secret("sk-super-secret-12345")
+        if platform.system() == "Windows":
+            self.assertTrue(protected.startswith(DPAPI_PREFIX))
+            self.assertNotIn("sk-super-secret-12345", protected)
+        self.assertEqual(unprotect_secret(protected), "sk-super-secret-12345")
+
+        with tempfile.TemporaryDirectory() as td:
+            cfg_file = Path(td) / "ai_config.json"
+            write_secret_json(cfg_file, {"keys": {"chatgpt": "sk-test-key-999"}, "accessToken": "ya29.tok"})
+            raw_disk = json.loads(cfg_file.read_text(encoding="utf-8"))
+            if platform.system() == "Windows":
+                self.assertTrue(raw_disk["keys"]["chatgpt"].startswith(DPAPI_PREFIX))
+                self.assertTrue(raw_disk["accessToken"].startswith(DPAPI_PREFIX))
+            self.assertEqual(unprotect_secret(raw_disk["keys"]["chatgpt"]), "sk-test-key-999")
+            self.assertEqual(unprotect_secret(raw_disk["accessToken"]), "ya29.tok")
+
 
 class TestGDriveAndHeaderSecurity(unittest.TestCase):
     def test_escape_gdrive_query(self):

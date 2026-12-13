@@ -10,7 +10,7 @@
     <Product>HonTex</Product>
     <Company>Ivan Cuyler</Company>
     <FileDescription>HonTex Local LaTeX Editor</FileDescription>
-    <Version>1.0.3</Version>
+    <Version>1.0.4</Version>
     <ApplicationIcon>..\..\app\assets\hontex.ico</ApplicationIcon>
     <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
   </PropertyGroup>

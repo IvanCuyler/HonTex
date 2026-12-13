@@ -3,7 +3,7 @@
 ; User data (config, keys, projects, TinyTeX) is stored in %LOCALAPPDATA%\HonTex.
 
 #ifndef AppVersion
-  #define AppVersion "1.0.3"
+  #define AppVersion "1.0.4"
 #endif
 
 [Setup]
