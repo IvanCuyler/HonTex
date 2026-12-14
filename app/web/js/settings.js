@@ -48,6 +48,11 @@ export function setTheme(theme) {
   document.querySelectorAll("[data-pick-theme]").forEach((b) => {
     b.classList.toggle("active", b.dataset.pickTheme === safeTheme);
   });
+  try {
+    if (window.chrome && window.chrome.webview) {
+      window.chrome.webview.postMessage(JSON.stringify({ type: "theme", theme: safeTheme }));
+    }
+  } catch (_) {}
 }
 
 export function setAccent(accent) {

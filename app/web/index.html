@@ -9,83 +9,90 @@
   <link rel="icon" type="image/png" sizes="48x48" href="/logo-48.png?v=10" />
   <link rel="icon" type="image/png" sizes="192x192" href="/logo-192.png?v=10" />
   <link rel="manifest" href="/manifest.json" />
-  <link rel="stylesheet" href="/styles.css?v=17" />
+  <link rel="stylesheet" href="/styles.css?v=18" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Apple HIG Frosted Top Toolbar (3 Calm Visual Zones) -->
+    <!-- macOS-Inspired Top Toolbar -->
     <header class="topbar">
       <div class="topbar-left">
-        <button id="toggle-sidebar-btn" class="btn btn-icon btn-ghost" title="Toggle sidebar (Ctrl+\\)">
+        <button id="toggle-sidebar-btn" class="btn btn-icon btn-ghost" title="Toggle sidebar (Ctrl+\)">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
         </button>
         <div class="brand">
           <img src="/logo.png?v=10" alt="" class="brand-logo" />
           <span class="brand-wordmark">
             <span class="brand-text">HonTex</span>
-            <button id="brand-version-tag" type="button" class="brand-ver hide-narrow" title="HonTex version — click to check for updates">v1.0.4</button>
+            <button id="brand-version-tag" type="button" class="brand-ver hide-narrow" title="Check for updates">v1.0.5</button>
           </span>
         </div>
         <span class="bar-divider"></span>
-        <select id="project-select" class="project-select" title="Switch LaTeX project"></select>
-        <button id="new-project-btn" class="btn btn-icon btn-ghost" title="New project, import .zip, or open folder">
+        <select id="project-select" class="project-select" title="Switch project"></select>
+        <button id="new-project-btn" class="btn btn-icon btn-ghost" title="New project">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
         </button>
-        <button id="import-zip-btn" class="btn btn-icon btn-ghost" title="Import existing project from .zip">
+        <button id="import-zip-btn" class="btn btn-icon btn-ghost" title="Import .zip project">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         </button>
       </div>
 
       <div class="topbar-center">
         <div class="compile-cluster">
-          <button id="compile-btn" class="btn btn-primary" title="Save &amp; Compile (Ctrl+S or Ctrl+Enter)">
+          <button id="compile-btn" class="btn btn-primary" title="Compile (Ctrl+S)">
             <span id="compile-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg></span>
             <span id="compile-label">Recompile</span>
           </button>
-          <select id="engine-select" class="engine-select hide-narrow" title="TeX Compiler Engine">
+          <select id="engine-select" class="engine-select hide-narrow" title="LaTeX engine">
             <option value="pdflatex">pdfLaTeX</option>
             <option value="xelatex">XeLaTeX</option>
             <option value="lualatex">LuaLaTeX</option>
           </select>
-          <label class="toggle-label hide-narrow" title="Automatically recompile after typing pauses">
+          <label class="toggle-label hide-narrow" title="Auto-compile on pause">
             <input id="autocompile-toggle" type="checkbox" />
             <span>Auto</span>
           </label>
-          <button id="diag-pill" class="pill pill-ok" title="Toggle compiler logs &amp; diagnostics">Ready</button>
+          <button id="diag-pill" class="pill pill-ok" title="Build log">Ready</button>
         </div>
       </div>
 
       <div class="topbar-right">
-        <button id="update-pill" class="pill pill-update" title="A new HonTex update is available — click to review and install"></button>
-        <span id="live-pill" class="pill pill-live hide-narrow" title="Live file sync active — external / Antigravity edits reload automatically">
+        <button id="update-pill" class="pill pill-update" title="Update available"></button>
+        <span id="live-pill" class="pill pill-live hide-medium" title="Live file sync">
           <span class="dot"></span>
           <span>Live</span>
         </span>
-        <button id="ai-toggle-btn" class="btn btn-ai" title="Toggle native AI assistant (Ctrl+Shift+A)">
+        <button id="ai-toggle-btn" class="btn btn-ai" title="AI assistant (Ctrl+Shift+A)">
           <span id="ai-btn-logo" class="llm-ico"></span>
           <span id="ai-btn-label">Gemini</span>
         </button>
         <div class="seg-group" role="group" aria-label="Layout mode">
-          <button class="seg-btn" data-layout="editor" title="Editor only">Code</button>
-          <button class="seg-btn active" data-layout="split" title="Split editor + PDF">Split</button>
+          <button class="seg-btn" data-layout="editor" title="Code only">Code</button>
+          <button class="seg-btn active" data-layout="split" title="Split view">Split</button>
           <button class="seg-btn" data-layout="preview" title="PDF only">PDF</button>
         </div>
         <span class="bar-divider hide-narrow"></span>
         <div class="util-group">
-          <button id="download-pdf-btn" class="btn btn-icon btn-ghost" title="Download compiled PDF">
+          <button id="gdrive-topbar-btn" class="btn btn-icon btn-ghost" title="Google Drive sync">
+            <svg width="14" height="14" viewBox="0 0 87.3 78" aria-hidden="true">
+              <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
+              <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
+              <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
+              <path d="m43.65 25 13.75-23.8c-1.35-.8-2.9-1.2-4.5-1.2h-18.5c-1.6 0-3.15.45-4.5 1.2z" fill="#00832d"/>
+              <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
+              <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
+            </svg>
+          </button>
+          <button id="download-pdf-btn" class="btn btn-icon btn-ghost" title="Download PDF">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
           </button>
-          <button id="export-zip-btn" class="btn btn-icon btn-ghost hide-narrow" title="Export full project as .zip">
+          <button id="export-zip-btn" class="btn btn-icon btn-ghost hide-narrow" title="Export .zip">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8v13H3V8"/><path d="M1 3h22v5H1z"/><path d="M10 12h4"/></svg>
           </button>
-          <button id="theme-btn" class="btn btn-icon btn-ghost" title="Quick switch Dark / Light appearance"></button>
-          <button id="accounts-btn" class="btn btn-icon btn-ghost" title="Manage Accounts — Gemini, Claude, ChatGPT &amp; Google Drive">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-          </button>
-          <button id="settings-btn" class="btn btn-icon btn-ghost" title="Settings — Accounts, Themes, Updates &amp; Diagnostics">
+          <button id="theme-btn" class="btn btn-icon btn-ghost" title="Toggle Dark / Light"></button>
+          <button id="settings-btn" class="btn btn-icon btn-ghost" title="Settings &amp; accounts">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           </button>
-          <button id="shutdown-btn" class="btn btn-icon btn-ghost" title="Quit HonTex background server">
+          <button id="shutdown-btn" class="btn btn-icon btn-ghost" title="Quit HonTex">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
           </button>
         </div>
@@ -98,9 +105,9 @@
       <aside id="sidebar" class="sidebar">
         <div class="sidebar-tabs">
           <div class="seg-group">
-            <button class="seg-btn active" data-tab="files">Files</button>
-            <button class="seg-btn" data-tab="outline">Outline</button>
-            <button class="seg-btn" data-tab="history">History</button>
+            <button class="seg-btn active" data-tab="files" title="Project files">Files</button>
+            <button class="seg-btn" data-tab="outline" title="Document outline">Outline</button>
+            <button class="seg-btn" data-tab="history" title="Snapshot history">History</button>
           </div>
         </div>
 
@@ -112,11 +119,11 @@
             <button id="new-folder-btn" class="btn btn-icon-sm btn-ghost" title="New folder">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
             </button>
-            <button id="refresh-tree-btn" class="btn btn-icon-sm btn-ghost" title="Refresh project files">
+            <button id="refresh-tree-btn" class="btn btn-icon-sm btn-ghost" title="Refresh files">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             </button>
           </div>
-          <button id="upload-file-btn" class="btn btn-sm btn-upload" title="Upload images, PDFs, .bib, .tex, or other project files">
+          <button id="upload-file-btn" class="btn btn-sm btn-upload" title="Upload files">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
             <span>Upload</span>
           </button>
@@ -124,7 +131,7 @@
         </div>
 
         <div id="sidebar-toolbar-history" class="sidebar-toolbar" style="display:none;">
-          <button id="save-snap-btn" class="btn btn-sm btn-primary" style="width:100%;">+ Save Snapshot</button>
+          <button id="save-snap-btn" class="btn btn-sm btn-primary" style="width:100%;" title="Save snapshot">+ Save Snapshot</button>
         </div>
 
         <div id="sidebar-files" class="sidebar-body"></div>
@@ -134,8 +141,11 @@
         <div class="sidebar-footer">
           <span class="section-kicker">Save Location</span>
           <div class="disk-path">
-            <code id="disk-path-text" title="Project disk path"></code>
-            <button id="sidebar-storage-btn" class="btn btn-sm btn-ghost" title="View save location, open in Explorer, or connect Google Drive">Storage</button>
+            <code id="disk-path-text" title="Project folder"></code>
+            <button id="sidebar-storage-btn" class="btn btn-sm btn-ghost" title="Storage &amp; sync">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>
+              <span>Storage</span>
+            </button>
           </div>
         </div>
       </aside>
@@ -150,9 +160,11 @@
               <span id="current-file-name">main.tex</span>
               <span id="dirty-dot" class="dirty-dot" title="Unsaved changes"></span>
             </span>
-            <button id="storage-btn" class="storage-pill" title="Saved locally on your PC — click to view path, open folder, or sync to Google Drive">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-              <span id="storage-pill-text" class="storage-txt">Local PC</span>
+            <button id="storage-btn" class="storage-pill" title="Save location">
+              <span id="storage-pill-ico" class="llm-ico">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="12" x2="2" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" y1="16" x2="6.01" y2="16"/><line x1="10" y1="16" x2="10.01" y2="16"/></svg>
+              </span>
+              <span id="storage-pill-text" class="storage-txt">Local</span>
             </button>
           </div>
 
@@ -251,24 +263,24 @@
         <div class="preview-toolbar">
           <div class="editor-toolbar-group" style="gap:6px;">
             <div class="stepper-group" aria-label="PDF Zoom Controls">
-              <button id="zoom-out-btn" class="btn btn-sm" title="Zoom out (Ctrl + Scroll Down)">&minus;</button>
-              <button id="zoom-fit-btn" class="btn btn-sm" title="Reset to Fit Width (Ctrl + 0)">Fit</button>
-              <button id="zoom-in-btn" class="btn btn-sm" title="Zoom in (Ctrl + Scroll Up)">+</button>
+              <button id="zoom-out-btn" class="btn btn-sm" title="Zoom out">&minus;</button>
+              <button id="zoom-fit-btn" class="btn btn-sm" title="Fit width (Ctrl+0)">Fit</button>
+              <button id="zoom-in-btn" class="btn btn-sm" title="Zoom in">+</button>
             </div>
             <span class="tool-sep"></span>
-            <button id="twoup-btn" class="btn btn-sm btn-ghost" title="Toggle side-by-side 2-page view">2-Up</button>
-            <button id="hand-tool-btn" class="btn btn-sm btn-ghost" title="Toggle Hand Pan tool (or hold Ctrl + Drag anytime while selecting text)">
+            <button id="twoup-btn" class="btn btn-sm btn-ghost" title="2-page view">2-Up</button>
+            <button id="hand-tool-btn" class="btn btn-sm btn-ghost" title="Hand pan (Ctrl+Drag)">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2 2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2 2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>
               <span class="hide-narrow">Hand</span>
             </button>
           </div>
           <div class="editor-toolbar-group">
             <span id="pdf-page-info" style="font-size:11.5px;color:var(--text-muted);margin-right:2px;">No PDF</span>
-            <div class="seg-group" title="Crisp: 200 DPI + selectable text + Ctrl-scroll zoom + Ctrl-drag pan + SyncTeX. Native PDF: browser PDFium">
-              <button class="seg-btn active" data-pdfmode="images">Crisp</button>
-              <button class="seg-btn" data-pdfmode="native">Native PDF</button>
+            <div class="seg-group" title="PDF render mode">
+              <button class="seg-btn active" data-pdfmode="images" title="High-DPI page view">Crisp</button>
+              <button class="seg-btn" data-pdfmode="native" title="Browser PDF viewer">Native</button>
             </div>
-            <button id="open-pdf-tab-btn" class="btn btn-sm btn-ghost" title="Open native vector PDF in a new browser tab">
+            <button id="open-pdf-tab-btn" class="btn btn-sm btn-ghost" title="Open PDF in new tab">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
             </button>
           </div>
@@ -483,58 +495,35 @@
     </div>
   </div>
 
-  <!-- Save Location & Google Drive Modal -->
+  <!-- Storage & Sync Modal -->
   <div id="storage-modal" class="modal-backdrop">
-    <div class="modal modal-lg">
+    <div class="modal">
       <div class="modal-head">
-        <span>Save Location &amp; Google Drive Sync</span>
-        <button id="storage-modal-close" class="btn btn-sm btn-ghost">&times;</button>
+        <span>Storage &amp; Sync</span>
+        <button id="storage-modal-close" class="btn btn-sm btn-ghost" title="Close">&times;</button>
       </div>
-      <div class="modal-body">
-        <div class="seg-group" style="width:fit-content;">
-          <button class="seg-btn active" data-sttab="local">Local PC &amp; Folder Mirror</button>
-          <button class="seg-btn" data-sttab="gdrive">Google Drive Cloud</button>
+      <div class="modal-body" style="gap:14px;">
+        <div class="storage-card">
+          <div class="storage-card-row">
+            <span class="section-kicker">Project Folder</span>
+            <div style="display:flex;gap:6px;">
+              <button id="copy-full-path-btn" type="button" class="btn btn-sm" title="Copy path">Copy Path</button>
+              <button id="open-explorer-btn" type="button" class="btn btn-sm btn-primary" title="Open folder">Open Folder</button>
+            </div>
+          </div>
+          <div id="storage-full-path" class="path-box"></div>
         </div>
 
-        <!-- Local PC + Folder Mirror Tab -->
-        <div id="sttab-local" style="display:flex;flex-direction:column;gap:14px;">
-          <div>
-            <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:6px;">CURRENT SAVE LOCATION (LOCAL PC)</div>
-            <div id="storage-full-path" class="path-box"></div>
-            <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;">
-              <button id="open-explorer-btn" type="button" class="btn btn-sm btn-primary">Open Folder in Explorer</button>
-              <button id="copy-full-path-btn" type="button" class="btn btn-sm">Copy Exact Path</button>
-            </div>
-            <div style="font-size:12px;color:var(--text-muted);margin-top:6px;">
-              All edits save directly to this folder on your PC so compilation stays instant with zero cloud timeouts.
-            </div>
-          </div>
-
-          <div style="border-top:1px solid var(--border);padding-top:12px;display:flex;flex-direction:column;gap:8px;">
-            <div style="font-size:12px;font-weight:600;color:var(--text-muted);">MIRROR TO GOOGLE DRIVE DESKTOP / ONEDRIVE / ANY FOLDER</div>
-            <div id="detected-drives-wrap" style="display:none;flex-direction:column;gap:6px;">
-              <div style="font-size:12px;color:var(--text-muted);">Detected cloud-synced folders on this PC (click to use):</div>
-              <div id="detected-drives-chips" class="drive-chips"></div>
-            </div>
-            <div class="field">
-              <label for="mirror-path-input">Backup / Cloud Sync Destination Folder</label>
-              <input id="mirror-path-input" type="text" placeholder="e.g. G:\My Drive\HonTex\CV  or  C:\Users\...\OneDrive\CV" />
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
-              <label class="toggle-label">
-                <input id="mirror-auto-toggle" type="checkbox" />
-                <span>Auto-mirror .tex &amp; .pdf on every Save / Compile</span>
-              </label>
-              <button id="mirror-now-btn" type="button" class="btn btn-sm btn-primary">Mirror Now</button>
-            </div>
-          </div>
+        <div class="seg-group" style="width:fit-content;">
+          <button class="seg-btn active" data-sttab="gdrive">Google Drive</button>
+          <button class="seg-btn" data-sttab="local">Folder Mirror</button>
         </div>
 
         <!-- Google Drive Tab -->
-        <div id="sttab-gdrive" style="display:none;flex-direction:column;gap:14px;">
-          <div id="gdrive-status-box" class="ai-connect-card">
+        <div id="sttab-gdrive" style="display:flex;flex-direction:column;gap:10px;">
+          <div id="gdrive-status-box" class="storage-card">
             <div class="ai-connect-head">
-              <svg width="22" height="22" viewBox="0 0 87.3 78" aria-hidden="true">
+              <svg width="18" height="18" viewBox="0 0 87.3 78" aria-hidden="true">
                 <path d="m6.6 66.85 3.85 6.65c.8 1.4 1.95 2.5 3.3 3.3l13.75-23.8h-27.5c0 1.55.4 3.1 1.2 4.5z" fill="#0066da"/>
                 <path d="m43.65 25-13.75-23.8c-1.35.8-2.5 1.9-3.3 3.3l-25.4 44a9.06 9.06 0 0 0 -1.2 4.5h27.5z" fill="#00ac47"/>
                 <path d="m73.55 76.8c1.35-.8 2.5-1.9 3.3-3.3l1.6-2.75 7.65-13.25c.8-1.4 1.2-2.95 1.2-4.5h-27.502l5.852 11.5z" fill="#ea4335"/>
@@ -542,25 +531,23 @@
                 <path d="m59.8 53h-32.3l-13.75 23.8c1.35.8 2.9 1.2 4.5 1.2h50.8c1.6 0 3.15-.45 4.5-1.2z" fill="#2684fc"/>
                 <path d="m73.4 26.5-12.7-22c-.8-1.4-1.95-2.5-3.3-3.3l-13.75 23.8 16.15 28h27.45c0-1.55-.4-3.1-1.2-4.5z" fill="#ffba00"/>
               </svg>
-              <span id="gdrive-status-title">Sync with Google Drive</span>
+              <span id="gdrive-status-title">Google Drive</span>
             </div>
-            <div id="gdrive-status-desc" class="ai-connect-sub">
-              Automatically back up your <code>.tex</code> source and compiled <code>.pdf</code> into a dedicated <strong>HonTex</strong> folder in your Google Drive.
-            </div>
+            <div id="gdrive-status-desc" class="ai-connect-sub">Back up <code>.tex</code> and <code>.pdf</code> files to a <strong>HonTex</strong> folder in Google Drive.</div>
             <div id="gdrive-signin-row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px;">
               <button id="gdrive-oauth-btn" type="button" class="btn-google">
-                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.63v3.01h3.88c2.27-2.09 3.56-5.17 3.56-8.85z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.88l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.29 14.31A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.58.38-2.31V6.59H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.41l4.01-3.1z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.59l4.01 3.1C6.23 6.86 8.88 4.75 12 4.75z"/></svg>
+                <svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.46a5.52 5.52 0 0 1-2.4 3.63v3.01h3.88c2.27-2.09 3.56-5.17 3.56-8.85z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.94-2.88l-3.88-3.01c-1.07.72-2.45 1.15-4.06 1.15-3.12 0-5.77-2.11-6.71-4.95H1.28v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.29 14.31A7.2 7.2 0 0 1 4.91 12c0-.8.14-1.58.38-2.31V6.59H1.28A12 12 0 0 0 0 12c0 1.94.46 3.77 1.28 5.41l4.01-3.1z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.28 6.59l4.01 3.1C6.23 6.86 8.88 4.75 12 4.75z"/></svg>
                 <span>Sign in with Google</span>
               </button>
-              <a class="ai-link" href="https://www.google.com/drive/download/" target="_blank" rel="noopener">Or use Google Drive for Desktop &#8599;</a>
+              <a class="ai-link" href="https://www.google.com/drive/download/" target="_blank" rel="noopener">Drive for Desktop &#8599;</a>
             </div>
             <div id="gdrive-connected-actions" style="display:none;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
               <label class="toggle-label">
                 <input id="gdrive-auto-toggle" type="checkbox" />
-                <span>Auto-sync to Google Drive on compile</span>
+                <span>Auto-sync on compile</span>
               </label>
               <div style="display:flex;gap:6px;">
-                <a id="gdrive-open-link" class="btn btn-sm" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none;">Open in Drive &#8599;</a>
+                <a id="gdrive-open-link" class="btn btn-sm" href="#" target="_blank" rel="noopener" style="display:none;text-decoration:none;">Open &#8599;</a>
                 <button id="gdrive-upload-btn" type="button" class="btn btn-sm btn-primary">Sync Now</button>
                 <button id="gdrive-disconnect-btn" type="button" class="btn btn-sm">Sign Out</button>
               </div>
@@ -568,18 +555,38 @@
           </div>
 
           <details id="gdrive-dev-details" style="font-size:12px;color:var(--text-muted);">
-            <summary style="cursor:pointer;color:var(--text-dim);">App developer setup (one-time Google Client ID)</summary>
-            <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--bg);">
-              <div>To enable <strong>Sign in with Google</strong>, create a Desktop OAuth Client in <a class="ai-link" href="https://console.cloud.google.com/apis/credentials" target="_blank" rel="noopener">Google Cloud Console &#8599;</a> (Drive API enabled, redirect URI <code>http://127.0.0.1:8787/api/gdrive/callback</code>) and paste its Client ID below or in <code>app/version.py</code>.</div>
+            <summary style="cursor:pointer;color:var(--text-dim);">Custom OAuth Client ID</summary>
+            <div style="margin-top:8px;display:flex;flex-direction:column;gap:8px;padding:10px;border:1px solid var(--border);border-radius:8px;background:var(--bg);">
               <div class="field">
-                <label for="gdrive-client-id">Google Desktop Client ID (PKCE &mdash; no secret needed)</label>
+                <label for="gdrive-client-id">Google Desktop Client ID (redirect: <code>http://127.0.0.1:8787/api/gdrive/callback</code>)</label>
                 <input id="gdrive-client-id" type="text" placeholder="xxxx.apps.googleusercontent.com" />
               </div>
               <div style="display:flex;justify-content:flex-end;">
-                <button id="gdrive-save-btn" type="button" class="btn btn-sm btn-primary">Save Client ID</button>
+                <button id="gdrive-save-btn" type="button" class="btn btn-sm btn-primary">Save</button>
               </div>
             </div>
           </details>
+        </div>
+
+        <!-- Folder Mirror Tab -->
+        <div id="sttab-local" style="display:none;flex-direction:column;gap:10px;">
+          <div class="storage-card">
+            <div id="detected-drives-wrap" style="display:none;flex-direction:column;gap:6px;">
+              <div style="font-size:11.5px;color:var(--text-muted);">Detected sync folders:</div>
+              <div id="detected-drives-chips" class="drive-chips"></div>
+            </div>
+            <div class="field">
+              <label for="mirror-path-input">Destination folder (Drive Desktop, OneDrive, or local)</label>
+              <input id="mirror-path-input" type="text" placeholder="e.g. G:\My Drive\HonTex\Paper" />
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <label class="toggle-label">
+                <input id="mirror-auto-toggle" type="checkbox" />
+                <span>Auto-mirror on save &amp; compile</span>
+              </label>
+              <button id="mirror-now-btn" type="button" class="btn btn-sm btn-primary">Mirror Now</button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="modal-foot">
@@ -615,15 +622,15 @@
 
         <div id="settab-appearance" style="display:none;flex-direction:column;gap:14px;">
           <div>
-            <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:8px;">SURFACE APPEARANCE</div>
+            <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:8px;">APPEARANCE</div>
             <div class="theme-grid">
               <button type="button" class="swatch-card" data-pick-theme="dark">
-                <span class="swatch-dot" style="background:#1e2837;"></span>
-                <span>Slate Blue</span>
+                <span class="swatch-dot" style="background:#1b1b1e;"></span>
+                <span>Graphite</span>
               </button>
               <button type="button" class="swatch-card" data-pick-theme="midnight">
-                <span class="swatch-dot" style="background:#111622;"></span>
-                <span>Midnight</span>
+                <span class="swatch-dot" style="background:#09090a;"></span>
+                <span>Obsidian</span>
               </button>
               <button type="button" class="swatch-card" data-pick-theme="light">
                 <span class="swatch-dot" style="background:#f5f5f7;border-color:rgba(0,0,0,0.2);"></span>
@@ -633,27 +640,27 @@
           </div>
 
           <div>
-            <div style="font-size:12px;font-weight:600;color:var(--text-muted);margin-bottom:8px;">ACCENT COLOUR</div>
+            <div style="font-size:11.5px;font-weight:600;color:var(--text-muted);margin-bottom:8px;">ACCENT</div>
             <div class="accent-grid">
-              <button type="button" class="swatch-card" data-pick-accent="vice">
-                <span class="swatch-dot" style="background:linear-gradient(135deg,#f43f8e,#a855f7);"></span>
-                <span>Vice City</span>
-              </button>
               <button type="button" class="swatch-card" data-pick-accent="emerald">
-                <span class="swatch-dot" style="background:#1ea050;"></span>
-                <span>Emerald</span>
-              </button>
-              <button type="button" class="swatch-card" data-pick-accent="violet">
-                <span class="swatch-dot" style="background:#7048d6;"></span>
-                <span>Violet</span>
+                <span class="swatch-dot" style="background:#2d8a56;"></span>
+                <span>Sage</span>
               </button>
               <button type="button" class="swatch-card" data-pick-accent="ocean">
-                <span class="swatch-dot" style="background:#2f8cff;"></span>
-                <span>Ocean Blue</span>
+                <span class="swatch-dot" style="background:#2573d8;"></span>
+                <span>Blue</span>
+              </button>
+              <button type="button" class="swatch-card" data-pick-accent="violet">
+                <span class="swatch-dot" style="background:#6e56cf;"></span>
+                <span>Indigo</span>
               </button>
               <button type="button" class="swatch-card" data-pick-accent="amber">
-                <span class="swatch-dot" style="background:#e59020;"></span>
-                <span>Warm Copper</span>
+                <span class="swatch-dot" style="background:#c47a1c;"></span>
+                <span>Amber</span>
+              </button>
+              <button type="button" class="swatch-card" data-pick-accent="vice">
+                <span class="swatch-dot" style="background:#c43c7a;"></span>
+                <span>Rose</span>
               </button>
             </div>
           </div>
@@ -663,7 +670,7 @@
           <div class="ai-connect-card">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
               <div>
-                <div style="font-weight:600;font-size:13.5px;color:var(--text);">HonTex <span id="settings-version-label">v1.0.4</span></div>
+                <div style="font-weight:600;font-size:13.5px;color:var(--text);">HonTex <span id="settings-version-label">v1.0.5</span></div>
                 <div id="settings-update-desc" class="ai-connect-sub" style="margin-top:3px;">Checks GitHub Releases automatically for hotfixes. Your settings, API keys, projects, and LaTeX engine are never touched.</div>
               </div>
               <div style="display:flex;gap:6px;">
@@ -826,6 +833,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script type="module" src="/js/main.js?v=19"></script>
+  <script type="module" src="/js/main.js?v=21"></script>
 </body>
 </html>

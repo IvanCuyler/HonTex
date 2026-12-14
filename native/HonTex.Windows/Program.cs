@@ -225,7 +225,7 @@ internal sealed class HonTexMainForm : Form
         Height = 930;
         MinimumSize = new Size(920, 620);
         StartPosition = FormStartPosition.CenterScreen;
-        BackColor = Color.FromArgb(23, 32, 45); // Matches #17202d slate-blue (zero white flash!)
+        BackColor = Color.FromArgb(17, 17, 18); // Matches #111112 macOS Graphite (zero white flash)
 
         try
         {
@@ -247,7 +247,7 @@ internal sealed class HonTexMainForm : Form
         _webView = new WebView2
         {
             Dock = DockStyle.Fill,
-            DefaultBackgroundColor = Color.FromArgb(23, 32, 45),
+            DefaultBackgroundColor = Color.FromArgb(17, 17, 18),
         };
         Controls.Add(_webView);
 
@@ -258,14 +258,38 @@ internal sealed class HonTexMainForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
+        ApplyNativeTitleBarTheme("dark");
         try
         {
-            int dark = 1;
-            DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); // DWMWA_USE_IMMERSIVE_DARK_MODE
-            int captionColor = 0x0033241A; // BGR for #1A2433 slate-blue titlebar
-            DwmSetWindowAttribute(Handle, 35, ref captionColor, sizeof(int)); // DWMWA_CAPTION_COLOR
             if (_bigIcon != null) SendMessage(Handle, 0x0080, (IntPtr)1, _bigIcon.Handle);   // WM_SETICON ICON_BIG
             if (_smallIcon != null) SendMessage(Handle, 0x0080, (IntPtr)0, _smallIcon.Handle); // WM_SETICON ICON_SMALL
+        }
+        catch { }
+    }
+
+    private void ApplyNativeTitleBarTheme(string theme)
+    {
+        try
+        {
+            int dark = theme == "light" ? 0 : 1;
+            DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); // DWMWA_USE_IMMERSIVE_DARK_MODE
+            int captionColor = theme switch
+            {
+                "light" => 0x00FFFFFF,    // #FFFFFF (BGR)
+                "midnight" => 0x00121010, // #101012 Obsidian (BGR)
+                _ => 0x00181616,          // #161618 Graphite (BGR)
+            };
+            DwmSetWindowAttribute(Handle, 35, ref captionColor, sizeof(int)); // DWMWA_CAPTION_COLOR
+            int textColor = theme == "light" ? 0x001F1D1D : 0x00F7F5F5;
+            DwmSetWindowAttribute(Handle, 36, ref textColor, sizeof(int)); // DWMWA_TEXT_COLOR
+            var bg = theme switch
+            {
+                "light" => Color.FromArgb(245, 245, 247),
+                "midnight" => Color.FromArgb(9, 9, 10),
+                _ => Color.FromArgb(17, 17, 18),
+            };
+            BackColor = bg;
+            if (_webView != null) _webView.DefaultBackgroundColor = bg;
         }
         catch { }
     }
@@ -316,6 +340,20 @@ internal sealed class HonTexMainForm : Form
                 {
                     try { Process.Start(new ProcessStartInfo(extUri.AbsoluteUri) { UseShellExecute = true }); } catch { }
                 }
+            };
+
+            _webView.CoreWebView2.WebMessageReceived += (_, args) =>
+            {
+                try
+                {
+                    using var doc = JsonDocument.Parse(args.TryGetWebMessageAsString());
+                    if (doc.RootElement.TryGetProperty("type", out var tp) && tp.GetString() == "theme")
+                    {
+                        string theme = doc.RootElement.TryGetProperty("theme", out var th) ? (th.GetString() ?? "dark") : "dark";
+                        BeginInvoke(() => ApplyNativeTitleBarTheme(theme));
+                    }
+                }
+                catch { }
             };
 
             _webView.CoreWebView2.Navigate(_url);
