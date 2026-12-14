@@ -263,7 +263,7 @@ class MaintenanceService:
             tag = (rel.get("tag_name") or "").lstrip("vV")
             if tag:
                 res["latestVersion"] = tag
-                res["releaseNotes"] = (rel.get("body") or "").strip()[:1500]
+                res["releaseNotes"] = (rel.get("body") or "").strip()[:8000]
                 res["releaseUrl"] = rel.get("html_url") or res["releaseUrl"]
                 res["updateAvailable"] = parse_semver(tag) > parse_semver(VERSION)
             assets = rel.get("assets") or []

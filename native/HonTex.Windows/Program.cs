@@ -211,6 +211,9 @@ internal sealed class HonTexMainForm : Form
     [DllImport("user32.dll", CharSet = CharSet.Auto)]
     private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+
     private Icon? _bigIcon;
     private Icon? _smallIcon;
 
@@ -275,16 +278,20 @@ internal sealed class HonTexMainForm : Form
             DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); // DWMWA_USE_IMMERSIVE_DARK_MODE
             int captionColor = theme switch
             {
-                "light" => 0x00FFFFFF,    // #FFFFFF (BGR)
-                "midnight" => 0x00121010, // #101012 Obsidian (BGR)
-                _ => 0x00181616,          // #161618 Graphite (BGR)
+                "light" => 0x00F6F4F3,    // #F3F4F6 Light topbar (BGR)
+                "midnight" => 0x00121010, // #101012 Obsidian topbar (BGR)
+                _ => 0x00181616,          // #161618 Graphite topbar (BGR)
             };
             DwmSetWindowAttribute(Handle, 35, ref captionColor, sizeof(int)); // DWMWA_CAPTION_COLOR
-            int textColor = theme == "light" ? 0x001F1D1D : 0x00F7F5F5;
+            int textColor = theme == "light" ? 0x001B1818 : 0x00F7F5F5;
             DwmSetWindowAttribute(Handle, 36, ref textColor, sizeof(int)); // DWMWA_TEXT_COLOR
+            int borderColor = theme == "light" ? 0x00D8D6D4 : 0x00262424;
+            DwmSetWindowAttribute(Handle, 34, ref borderColor, sizeof(int)); // DWMWA_BORDER_COLOR
+            // Force immediate non-client titlebar repaint
+            SetWindowPos(Handle, IntPtr.Zero, 0, 0, 0, 0, 0x0027); // SWP_NOMOVE|SWP_NOSIZE|SWP_NOZORDER|SWP_FRAMECHANGED
             var bg = theme switch
             {
-                "light" => Color.FromArgb(245, 245, 247),
+                "light" => Color.FromArgb(231, 233, 238),
                 "midnight" => Color.FromArgb(9, 9, 10),
                 _ => Color.FromArgb(17, 17, 18),
             };

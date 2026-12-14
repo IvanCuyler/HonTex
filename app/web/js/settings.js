@@ -44,6 +44,10 @@ export function setTheme(theme) {
   const safeTheme = VALID_THEMES.has(theme) ? theme : "dark";
   document.documentElement.setAttribute("data-theme", safeTheme);
   localStorage.setItem("hontex-theme-v3", safeTheme);
+  const metaTc = $("meta-theme-color");
+  if (metaTc) {
+    metaTc.setAttribute("content", safeTheme === "light" ? "#f3f4f6" : (safeTheme === "midnight" ? "#101012" : "#161618"));
+  }
   $("theme-btn").innerHTML = safeTheme === "light" ? ICONS.moon : ICONS.sun;
   document.querySelectorAll("[data-pick-theme]").forEach((b) => {
     b.classList.toggle("active", b.dataset.pickTheme === safeTheme);
@@ -457,21 +461,25 @@ export function refreshAccountsIfVisible(progressMsg = null) {
 
 function renderInlineChangelogText(text) {
   let safe = escapeHtml(text);
+  // Render Markdown links [label](https://...) safely
+  safe = safe.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => {
+    return isSafeHttpUrl(url)
+      ? `<a class="ai-link" href="${url}" target="_blank" rel="noopener">${label}</a>`
+      : label;
+  });
+  // Auto-link bare GitHub / https URLs that aren't already inside href="..."
+  safe = safe.replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, (full, pre, url) => {
+    return isSafeHttpUrl(url)
+      ? `${pre}<a class="ai-link" href="${url}" target="_blank" rel="noopener">${url}</a>`
+      : full;
+  });
   safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
   safe = safe.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   return safe;
 }
 
 export function formatFriendlyChangelog(rawNotes) {
-  const cleaned = String(rawNotes || "")
-    .replace(/\r\n/g, "\n")
-    .split("\n")
-    .filter((ln) => {
-      const t = ln.trim();
-      if (/^\*{0,2}full changelog\*{0,2}\s*:/i.test(t)) return false;
-      if (/^sha-?256\b/i.test(t)) return false;
-      return true;
-    });
+  const lines = String(rawNotes || "").replace(/\r\n/g, "\n").split("\n");
 
   const blocks = [];
   let listItems = [];
@@ -482,7 +490,7 @@ export function formatFriendlyChangelog(rawNotes) {
     }
   };
 
-  for (const line of cleaned) {
+  for (const line of lines) {
     const t = line.trim();
     if (!t) {
       flushList();

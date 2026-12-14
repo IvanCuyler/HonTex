@@ -71,42 +71,50 @@
 /* macOS Light Appearance Variant */
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #f5f5f7;
-  --bg-elev: #ffffff;
-  --bg-glass: #f8f8fa;
+  --bg: #e7e9ee;
+  --bg-elev: #f3f4f6;
+  --bg-glass: #f3f4f6;
   --bg-panel: #ffffff;
-  --bg-hover: rgba(0, 0, 0, 0.045);
-  --bg-active: rgba(0, 0, 0, 0.08);
-  --border: rgba(0, 0, 0, 0.09);
-  --border-strong: rgba(0, 0, 0, 0.16);
-  --border-subtle: rgba(0, 0, 0, 0.055);
-  --inner-hl: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  --bg-hover: rgba(0, 0, 0, 0.06);
+  --bg-active: rgba(0, 0, 0, 0.1);
+  --border: rgba(0, 0, 0, 0.13);
+  --border-strong: rgba(0, 0, 0, 0.22);
+  --border-subtle: rgba(0, 0, 0, 0.075);
+  --inner-hl: inset 0 1px 0 rgba(255, 255, 255, 0.85);
 
-  --text: #1d1d1f;
-  --text-muted: #5e5e64;
-  --text-dim: #86868e;
+  --text: #18181b;
+  --text-muted: #52525b;
+  --text-dim: #71717a;
 
   --blue: #0071e3;
   --blue-soft: rgba(0, 113, 227, 0.12);
   --purple: #7940b5;
   --purple-soft: rgba(121, 64, 181, 0.12);
   --amber: #b25000;
-  --amber-soft: rgba(255, 149, 0, 0.13);
+  --amber-soft: rgba(255, 149, 0, 0.14);
   --red: #d70015;
-  --red-soft: rgba(215, 0, 21, 0.11);
-  --paper-desk: #e8e8ed;
+  --red-soft: rgba(215, 0, 21, 0.12);
+  --paper-desk: #d8dbe2;
 
-  --syn-cmd: #0066cc;
-  --syn-env: #7940b5;
-  --syn-comment: #86868b;
-  --syn-math: #ad5c00;
-  --syn-brace: #6e6e73;
-  --syn-opt: #0d7a5f;
+  --syn-cmd: #005cc5;
+  --syn-env: #6f42c1;
+  --syn-comment: #6a737d;
+  --syn-math: #a15200;
+  --syn-brace: #586069;
+  --syn-opt: #0b7359;
   --syn-esc: #c41a5c;
-  --active-line: rgba(0, 0, 0, 0.035);
+  --active-line: rgba(0, 0, 0, 0.045);
   --err-line: rgba(215, 0, 21, 0.1);
-  --warn-line: rgba(255, 149, 0, 0.1);
+  --warn-line: rgba(255, 149, 0, 0.11);
 }
+[data-theme="light"] .sidebar { background: #edeff3; }
+[data-theme="light"] .editor-pane { background: #ffffff; }
+[data-theme="light"] .editor-toolbar,
+[data-theme="light"] .preview-toolbar { background: #f3f4f6; }
+[data-theme="light"] .gutter { background: #f7f8fa; border-right: 1px solid var(--border-subtle); }
+[data-theme="light"] .compile-cluster { background: #e6e8ed; }
+[data-theme="light"] .seg-group { background: #e3e5ea; }
+[data-theme="light"] .seg-btn.active { background: #ffffff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08); }
 
 /* Curated Restrained Accents (Settings -> Appearance) */
 [data-accent="emerald"] {
@@ -443,9 +451,9 @@ select option, select optgroup {
   font-weight: 500;
   transition: background-color 0.12s ease, border-color 0.12s ease, opacity 0.12s ease;
 }
-[data-theme="light"] .btn {
+[data-theme="light"] .btn:not(.btn-primary):not(.btn-ghost) {
   background: var(--bg-panel);
-  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
 }
 .btn:hover { background-color: var(--bg-hover); border-color: var(--border-strong); }
 .btn:active { opacity: 0.85; }

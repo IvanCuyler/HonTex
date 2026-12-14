@@ -216,11 +216,11 @@ def make_handler(app):
                 return self._send_json({
                     "name": "HonTex — Local LaTeX Studio", "short_name": "HonTex",
                     "start_url": "/", "display": "standalone",
-                    "background_color": "#17202d", "theme_color": "#17202d",
+                    "background_color": "#111112", "theme_color": "#161618",
                     "icons": [
-                        {"src": "/logo-32.png?v=9", "sizes": "32x32", "type": "image/png"},
-                        {"src": "/logo-48.png?v=9", "sizes": "48x48", "type": "image/png"},
-                        {"src": "/logo-192.png?v=9", "sizes": "192x192", "type": "image/png"},
+                        {"src": "/logo-32.png?v=10", "sizes": "32x32", "type": "image/png"},
+                        {"src": "/logo-48.png?v=10", "sizes": "48x48", "type": "image/png"},
+                        {"src": "/logo-192.png?v=10", "sizes": "192x192", "type": "image/png"},
                         {"src": "/logo-256.png?v=9", "sizes": "256x256", "type": "image/png"},
                     ],
                 })
